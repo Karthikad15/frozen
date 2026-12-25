@@ -62,8 +62,29 @@
       background: #84d6ff;
       transform: translateX(-50%) translateY(-1px);
     }
-    #start-btn.hidden {
+    #start-btn.hidden,
+    #next-level-btn.hidden {
       display: none;
+    }
+    #next-level-btn {
+      position: absolute;
+      left: 50%;
+      top: 385px;
+      transform: translateX(-50%);
+      padding: 10px 28px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #07131f;
+      background: #3dd6a3;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(61, 214, 163, 0.4);
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    #next-level-btn:hover {
+      background: #5ce4b6;
+      transform: translateX(-50%) translateY(-1px);
     }
     #restart-btn {
       margin-top: 12px;
@@ -88,6 +109,7 @@
   <div id="game-container">
     <canvas id="gameCanvas" width="800" height="600"></canvas>
     <button id="start-btn">Start Level 1</button>
+    <button id="next-level-btn" class="hidden">Next Level</button>
   </div>
   <button id="restart-btn">Restart Level</button>
   <div class="controls-hint">
@@ -98,6 +120,7 @@
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
     const startBtn = document.getElementById('start-btn');
+    const nextLevelBtn = document.getElementById('next-level-btn');
     const restartBtn = document.getElementById('restart-btn');
 
     const WIDTH = 800;
@@ -110,6 +133,14 @@
     startBtn.addEventListener('click', () => {
       if (gameState === 'start') {
         startGame();
+      }
+    });
+
+    nextLevelBtn.addEventListener('click', () => {
+      if (gameState === 'win' && level === 1) {
+        initLevel(2);
+        gameState = 'playing';
+        nextLevelBtn.classList.add('hidden');
       }
     });
 
@@ -170,13 +201,15 @@
     let hasMoved = false;
     const TOTAL_SUPPLIES = 3;
 
-    function initLevel() {
-      level = 1;
-      score = 0;
+    function initLevel(targetLevel = 1) {
+      level = targetLevel;
+      if (level === 1) {
+        score = 0;
+      }
       timeLeft = 120;
       collectedCount = 0;
       shelterWarningTimer = 0;
-      hasMoved = false;
+      hasMoved = level > 1;
 
       player = {
         x: 65,
@@ -197,52 +230,94 @@
         h: 52
       };
 
-      // Three supplies in Level 1: food, fuel, and medkit (placed in open space, never inside obstacles)
-      const supplyPositions = [
-        { x: 145, y: 210, type: 'food', label: 'Food' },
-        { x: 420, y: 390, type: 'fuel', label: 'Fuel' },
-        { x: 565, y: 155, type: 'medkit', label: 'Medkit' }
-      ];
-      supplies = supplyPositions.map((pos) => ({
-        x: pos.x,
-        y: pos.y,
-        r: 14,
-        type: pos.type,
-        label: pos.label,
-        collected: false,
-        bobOffset: Math.random() * Math.PI * 2
-      }));
+      if (level === 1) {
+        // Three supplies in Level 1: food, fuel, and medkit (placed in open space, never inside obstacles)
+        const supplyPositions = [
+          { x: 145, y: 210, type: 'food', label: 'Food' },
+          { x: 420, y: 390, type: 'fuel', label: 'Fuel' },
+          { x: 565, y: 155, type: 'medkit', label: 'Medkit' }
+        ];
+        supplies = supplyPositions.map((pos) => ({
+          x: pos.x,
+          y: pos.y,
+          r: 14,
+          type: pos.type,
+          label: pos.label,
+          collected: false,
+          bobOffset: Math.random() * Math.PI * 2
+        }));
 
-      // Ice rocks & snow piles (solid obstacles with AABB collision boxes)
-      obstacles = [
-        { x: 165, y: 315, w: 56, h: 44, type: 'iceRock' },
-        { x: 350, y: 270, w: 68, h: 46, type: 'snowPile' },
-        { x: 245, y: 145, w: 58, h: 42, type: 'snowPile' },
-        { x: 495, y: 215, w: 62, h: 48, type: 'iceRock' },
-        { x: 615, y: 195, w: 54, h: 42, type: 'snowPile' },
-        { x: 455, y: 445, w: 64, h: 46, type: 'iceRock' },
-        { x: 120, y: 395, w: 56, h: 42, type: 'snowPile' },
-        { x: 625, y: 320, w: 58, h: 46, type: 'iceRock' }
-      ];
+        // Ice rocks & snow piles (solid obstacles with AABB collision boxes)
+        obstacles = [
+          { x: 165, y: 315, w: 56, h: 44, type: 'iceRock' },
+          { x: 350, y: 270, w: 68, h: 46, type: 'snowPile' },
+          { x: 245, y: 145, w: 58, h: 42, type: 'snowPile' },
+          { x: 495, y: 215, w: 62, h: 48, type: 'iceRock' },
+          { x: 615, y: 195, w: 54, h: 42, type: 'snowPile' },
+          { x: 455, y: 445, w: 64, h: 46, type: 'iceRock' },
+          { x: 120, y: 395, w: 56, h: 42, type: 'snowPile' },
+          { x: 625, y: 320, w: 58, h: 46, type: 'iceRock' }
+        ];
 
-      // Slippery ice patches
-      icePatches = [
-        { x: 260, y: 260, rx: 52, ry: 30 },
-        { x: 460, y: 365, rx: 58, ry: 34 },
-        { x: 615, y: 430, rx: 48, ry: 28 }
-      ];
+        // Slippery ice patches
+        icePatches = [
+          { x: 260, y: 260, rx: 52, ry: 30 },
+          { x: 460, y: 365, rx: 58, ry: 34 },
+          { x: 615, y: 430, rx: 48, ry: 28 }
+        ];
+      } else {
+        // Level 2: harder map with more obstacles and longer winding paths
+        const supplyPositions = [
+          { x: 120, y: 155, type: 'food', label: 'Food' },
+          { x: 430, y: 525, type: 'fuel', label: 'Fuel' },
+          { x: 730, y: 355, type: 'medkit', label: 'Medkit' }
+        ];
+        supplies = supplyPositions.map((pos) => ({
+          x: pos.x,
+          y: pos.y,
+          r: 14,
+          type: pos.type,
+          label: pos.label,
+          collected: false,
+          bobOffset: Math.random() * Math.PI * 2
+        }));
+
+        obstacles = [
+          { x: 135, y: 430, w: 64, h: 48, type: 'iceRock' },
+          { x: 135, y: 270, w: 60, h: 46, type: 'snowPile' },
+          { x: 240, y: 140, w: 58, h: 46, type: 'iceRock' },
+          { x: 255, y: 350, w: 66, h: 48, type: 'snowPile' },
+          { x: 320, y: 470, w: 60, h: 44, type: 'iceRock' },
+          { x: 365, y: 215, w: 64, h: 46, type: 'snowPile' },
+          { x: 465, y: 315, w: 62, h: 48, type: 'iceRock' },
+          { x: 495, y: 145, w: 60, h: 44, type: 'snowPile' },
+          { x: 535, y: 445, w: 64, h: 48, type: 'iceRock' },
+          { x: 605, y: 235, w: 58, h: 44, type: 'snowPile' },
+          { x: 645, y: 395, w: 56, h: 46, type: 'iceRock' },
+          { x: 620, y: 120, w: 54, h: 40, type: 'snowPile' }
+        ];
+
+        icePatches = [
+          { x: 210, y: 245, rx: 50, ry: 28 },
+          { x: 405, y: 395, rx: 56, ry: 32 },
+          { x: 585, y: 315, rx: 52, ry: 30 },
+          { x: 685, y: 500, rx: 50, ry: 28 }
+        ];
+      }
     }
 
     function startGame() {
-      initLevel();
+      initLevel(1);
       gameState = 'playing';
       startBtn.classList.add('hidden');
+      nextLevelBtn.classList.add('hidden');
     }
 
     function restartLevel() {
-      initLevel();
+      initLevel(level);
       gameState = 'playing';
       startBtn.classList.add('hidden');
+      nextLevelBtn.classList.add('hidden');
     }
 
     function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
@@ -740,7 +815,7 @@
       drawSnow();
       drawHUD();
 
-      if (gameState === 'playing') {
+      if (gameState === 'playing' && level === 1) {
         let guideText = '';
         if (!hasMoved) {
           guideText = 'Use WASD or Arrow Keys to move.';
@@ -776,6 +851,7 @@
 
       if (gameState === 'start') {
         startBtn.classList.remove('hidden');
+        nextLevelBtn.classList.add('hidden');
         ctx.fillStyle = 'rgba(7, 19, 31, 0.72)';
         ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -799,13 +875,25 @@
         ctx.font = '15px Segoe UI, sans-serif';
         ctx.fillText('Controls: Move with WASD or Arrow Keys', WIDTH / 2, 322);
       } else if (gameState === 'win') {
-        drawOverlay(
-          'SHELTER REACHED!',
-          `Score: ${score}  |  Time Remaining: ${Math.ceil(timeLeft)}s`,
-          'Press R or SPACE to Play Again',
-          '#3dd6a3'
-        );
+        if (level === 1) {
+          nextLevelBtn.classList.remove('hidden');
+          drawOverlay(
+            'LEVEL 1 COMPLETE!',
+            `Score: ${score}  |  Time Remaining: ${Math.ceil(timeLeft)}s`,
+            'Click Next Level or press R to Replay',
+            '#3dd6a3'
+          );
+        } else {
+          nextLevelBtn.classList.add('hidden');
+          drawOverlay(
+            'EXPEDITION COMPLETE!',
+            `Final Score: ${score}  |  Time Remaining: ${Math.ceil(timeLeft)}s`,
+            'Press R or SPACE to Play Again',
+            '#3dd6a3'
+          );
+        }
       } else if (gameState === 'lose') {
+        nextLevelBtn.classList.add('hidden');
         const loseMsg = timeLeft <= 0
           ? 'Time ran out before reaching the shelter.'
           : 'Your warmth ran out before reaching the shelter.';
