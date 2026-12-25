@@ -180,15 +180,16 @@
         bobOffset: Math.random() * Math.PI * 2
       }));
 
-      // Rocks & frozen pine trees (solid obstacles)
+      // Ice rocks & snow piles (solid obstacles with AABB collision boxes)
       obstacles = [
-        { x: 210, y: 330, r: 26, type: 'rock' },
-        { x: 380, y: 295, r: 30, type: 'tree' },
-        { x: 270, y: 165, r: 22, type: 'tree' },
-        { x: 515, y: 250, r: 28, type: 'rock' },
-        { x: 620, y: 205, r: 22, type: 'tree' },
-        { x: 465, y: 475, r: 25, type: 'rock' },
-        { x: 145, y: 405, r: 20, type: 'tree' }
+        { x: 165, y: 315, w: 56, h: 44, type: 'iceRock' },
+        { x: 350, y: 270, w: 68, h: 46, type: 'snowPile' },
+        { x: 245, y: 145, w: 58, h: 42, type: 'snowPile' },
+        { x: 495, y: 215, w: 62, h: 48, type: 'iceRock' },
+        { x: 615, y: 195, w: 54, h: 42, type: 'snowPile' },
+        { x: 455, y: 445, w: 64, h: 46, type: 'iceRock' },
+        { x: 120, y: 395, w: 56, h: 42, type: 'snowPile' },
+        { x: 625, y: 320, w: 58, h: 46, type: 'iceRock' }
       ];
 
       // Slippery ice patches
@@ -278,16 +279,32 @@
       player.x = Math.max(player.radius + 6, Math.min(WIDTH - player.radius - 6, player.x));
       player.y = Math.max(95 + player.radius, Math.min(HEIGHT - player.radius - 6, player.y));
 
-      // Collide with obstacles
+      // Collide with obstacles (circle vs AABB for smooth edge sliding)
       for (const obs of obstacles) {
-        const dx = player.x - obs.x;
-        const dy = player.y - obs.y;
-        const dist = Math.hypot(dx, dy);
-        const minDist = player.radius + obs.r;
-        if (dist < minDist && dist > 0) {
-          const overlap = minDist - dist;
-          player.x += (dx / dist) * overlap;
-          player.y += (dy / dist) * overlap;
+        const closestX = Math.max(obs.x, Math.min(player.x, obs.x + obs.w));
+        const closestY = Math.max(obs.y, Math.min(player.y, obs.y + obs.h));
+        const dx = player.x - closestX;
+        const dy = player.y - closestY;
+        const distSq = dx * dx + dy * dy;
+
+        if (distSq < player.radius * player.radius) {
+          const dist = Math.sqrt(distSq);
+          if (dist > 0.0001) {
+            const overlap = player.radius - dist;
+            player.x += (dx / dist) * overlap;
+            player.y += (dy / dist) * overlap;
+          } else {
+            // Fallback if center is inside box: push out along nearest edge
+            const leftPen = player.x - obs.x;
+            const rightPen = obs.x + obs.w - player.x;
+            const topPen = player.y - obs.y;
+            const bottomPen = obs.y + obs.h - player.y;
+            const minPen = Math.min(leftPen, rightPen, topPen, bottomPen);
+            if (minPen === leftPen) player.x = obs.x - player.radius;
+            else if (minPen === rightPen) player.x = obs.x + obs.w + player.radius;
+            else if (minPen === topPen) player.y = obs.y - player.radius;
+            else player.y = obs.y + obs.h + player.radius;
+          }
         }
       }
 
@@ -418,30 +435,49 @@
 
     function drawObstacles() {
       for (const obs of obstacles) {
-        if (obs.type === 'rock') {
-          ctx.fillStyle = '#64798a';
+        const { x, y, w, h, type } = obs;
+        if (type === 'iceRock') {
+          // Jagged ice rock within collision box
+          ctx.fillStyle = '#5a88a8';
           ctx.beginPath();
-          ctx.arc(obs.x, obs.y, obs.r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#dcebf7';
-          ctx.beginPath();
-          ctx.arc(obs.x - 4, obs.y - 6, obs.r * 0.6, Math.PI, Math.PI * 2);
-          ctx.fill();
-        } else {
-          // Snow-covered pine tree
-          ctx.fillStyle = '#244d3c';
-          ctx.beginPath();
-          ctx.moveTo(obs.x, obs.y - obs.r - 10);
-          ctx.lineTo(obs.x - obs.r, obs.y + obs.r * 0.7);
-          ctx.lineTo(obs.x + obs.r, obs.y + obs.r * 0.7);
+          ctx.moveTo(x + 4, y + h);
+          ctx.lineTo(x, y + h * 0.45);
+          ctx.lineTo(x + w * 0.28, y + 4);
+          ctx.lineTo(x + w * 0.72, y);
+          ctx.lineTo(x + w, y + h * 0.4);
+          ctx.lineTo(x + w - 4, y + h);
           ctx.closePath();
           ctx.fill();
 
-          ctx.fillStyle = '#eaf5fc';
+          // Ice highlight facet
+          ctx.fillStyle = '#9ad3f5';
           ctx.beginPath();
-          ctx.moveTo(obs.x, obs.y - obs.r - 10);
-          ctx.lineTo(obs.x - obs.r * 0.55, obs.y - obs.r * 0.1);
-          ctx.lineTo(obs.x + obs.r * 0.55, obs.y - obs.r * 0.1);
+          ctx.moveTo(x + w * 0.28, y + 4);
+          ctx.lineTo(x + w * 0.72, y);
+          ctx.lineTo(x + w * 0.52, y + h * 0.55);
+          ctx.lineTo(x + w * 0.16, y + h * 0.45);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = '#d8f1ff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        } else {
+          // Snow pile within collision box
+          ctx.fillStyle = '#c5dff0';
+          ctx.beginPath();
+          ctx.moveTo(x, y + h);
+          ctx.quadraticCurveTo(x + w * 0.25, y, x + w * 0.5, y + 2);
+          ctx.quadraticCurveTo(x + w * 0.78, y + 4, x + w, y + h);
+          ctx.closePath();
+          ctx.fill();
+
+          // Bright snow top highlight
+          ctx.fillStyle = '#f4faff';
+          ctx.beginPath();
+          ctx.moveTo(x + 6, y + h * 0.72);
+          ctx.quadraticCurveTo(x + w * 0.3, y + 2, x + w * 0.52, y + 4);
+          ctx.quadraticCurveTo(x + w * 0.75, y + 8, x + w - 6, y + h * 0.72);
           ctx.closePath();
           ctx.fill();
         }
