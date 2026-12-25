@@ -141,6 +141,7 @@
     let timeLeft = 120;
     let collectedCount = 0;
     let shelterWarningTimer = 0;
+    let hasMoved = false;
     const TOTAL_SUPPLIES = 3;
 
     function initLevel() {
@@ -149,6 +150,7 @@
       timeLeft = 120;
       collectedCount = 0;
       shelterWarningTimer = 0;
+      hasMoved = false;
 
       player = {
         x: 65,
@@ -258,6 +260,9 @@
       if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
 
+      if (moveX !== 0 || moveY !== 0) {
+        hasMoved = true;
+      }
       if (moveX !== 0 && moveY !== 0) {
         const inv = 1 / Math.SQRT2;
         moveX *= inv;
@@ -702,6 +707,28 @@
       drawPlayer();
       drawSnow();
       drawHUD();
+
+      if (gameState === 'playing') {
+        let guideText = '';
+        if (!hasMoved) {
+          guideText = 'Use WASD or Arrow Keys to move.';
+        } else if (collectedCount < TOTAL_SUPPLIES) {
+          guideText = 'Collect the 3 supplies: Food, Fuel, and Medkit.';
+        } else {
+          guideText = 'All supplies collected! Go to the shelter.';
+        }
+
+        // Compact, non-blocking banner right below the HUD (in the sky area)
+        ctx.fillStyle = 'rgba(9, 25, 42, 0.78)';
+        ctx.fillRect(WIDTH / 2 - 210, 56, 420, 26);
+        ctx.strokeStyle = '#5cc8ff';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(WIDTH / 2 - 210, 56, 420, 26);
+        ctx.fillStyle = '#e6f4ff';
+        ctx.font = 'bold 13px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(guideText, WIDTH / 2, 74);
+      }
 
       if (gameState === 'playing' && shelterWarningTimer > 0) {
         ctx.fillStyle = 'rgba(9, 25, 42, 0.85)';
