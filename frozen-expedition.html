@@ -208,6 +208,7 @@
     let maxCarry = 3;
     let shelterWarningTimer = 0;
     let hasMoved = false;
+    let winBonusApplied = false;
 
     function initLevel(targetLevel = 1) {
       level = targetLevel;
@@ -222,6 +223,7 @@
       maxCarry = 3;
       shelterWarningTimer = 0;
       hasMoved = level > 1;
+      winBonusApplied = false;
 
       player = {
         x: 65,
@@ -534,7 +536,10 @@
       if (circleRectCollide(player.x, player.y, player.radius, shelter.x, shelter.y, shelter.w, shelter.h)) {
         if (level === 1) {
           if (collectedCount === totalSupplies) {
-            score += Math.ceil(timeLeft) * 5;
+            if (!winBonusApplied) {
+              score += Math.ceil(timeLeft) * 5 + Math.ceil(player.warmth) * 2;
+              winBonusApplied = true;
+            }
             gameState = 'win';
           } else {
             shelterWarningTimer = 1.8;
@@ -546,7 +551,10 @@
             player.warmth = Math.min(player.maxWarmth, player.warmth + 25);
           }
           if (deliveredCount === totalSupplies) {
-            score += Math.ceil(timeLeft) * 5;
+            if (!winBonusApplied) {
+              score += Math.ceil(timeLeft) * 5 + Math.ceil(player.warmth) * 2;
+              winBonusApplied = true;
+            }
             gameState = 'win';
           } else if (carriedCount === 0) {
             shelterWarningTimer = 1.8;
