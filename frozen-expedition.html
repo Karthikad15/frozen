@@ -232,8 +232,8 @@
 
       elapsedTime += dt;
 
-      // Drain warmth slowly in the arctic cold
-      player.warmth -= 3.2 * dt;
+      // Drain warmth by 1 point every second while playing
+      player.warmth -= 1 * dt;
       if (player.warmth <= 0) {
         player.warmth = 0;
         gameState = 'lose';
@@ -624,7 +624,13 @@
       ctx.fillRect(92, 45, 140, 12);
 
       const warmthPct = Math.max(0, player.warmth / player.maxWarmth);
-      ctx.fillStyle = warmthPct > 0.35 ? '#3dd6a3' : '#ff5e4d';
+      if (warmthPct > 0.6) {
+        ctx.fillStyle = '#3dd6a3'; // green
+      } else if (warmthPct > 0.3) {
+        ctx.fillStyle = '#ffd166'; // yellow
+      } else {
+        ctx.fillStyle = '#ff5e4d'; // red
+      }
       ctx.fillRect(92, 45, 140 * warmthPct, 12);
 
       // Timer
