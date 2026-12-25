@@ -124,6 +124,30 @@
       background: #ffe08a;
       transform: translateY(-1px);
     }
+    .bottom-controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 12px;
+    }
+    #restart-btn {
+      margin-top: 0;
+    }
+    #mute-btn {
+      padding: 8px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #e6f4ff;
+      background: #1e4263;
+      border: 1.5px solid #4fa3d1;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    #mute-btn:hover {
+      background: #29567e;
+      transform: translateY(-1px);
+    }
   </style>
 </head>
 <body>
@@ -133,9 +157,12 @@
     <button id="next-level-btn" class="hidden">Next Level</button>
     <button id="play-again-btn" class="hidden">Play Again</button>
   </div>
-  <button id="restart-btn">Restart Level</button>
+  <div class="bottom-controls">
+    <button id="restart-btn">Restart Level</button>
+    <button id="mute-btn">Sound: ON</button>
+  </div>
   <div class="controls-hint">
-    Move: <strong>WASD</strong> or <strong>Arrow Keys</strong> &nbsp;|&nbsp; Restart: <strong>R</strong> or <strong>Space</strong>
+    Move: <strong>WASD</strong> or <strong>Arrow Keys</strong> &nbsp;|&nbsp; Restart: <strong>R</strong> &nbsp;|&nbsp; Mute: <strong>M</strong>
   </div>
 
   <script>
@@ -145,6 +172,60 @@
     const nextLevelBtn = document.getElementById('next-level-btn');
     const playAgainBtn = document.getElementById('play-again-btn');
     const restartBtn = document.getElementById('restart-btn');
+    const muteBtn = document.getElementById('mute-btn');
+
+    let audioCtx = null;
+    let isMuted = false;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, duration, type = 'sine', delay = 0, gainVal = 0.12) {
+      if (isMuted || !audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function playSound(kind) {
+      if (isMuted || !audioCtx) return;
+      if (kind === 'supply') {
+        playTone(523.25, 0.1, 'triangle', 0, 0.14);
+        playTone(783.99, 0.14, 'triangle', 0.08, 0.14);
+      } else if (kind === 'switch') {
+        playTone(330, 0.08, 'square', 0, 0.08);
+        playTone(493.88, 0.12, 'square', 0.07, 0.08);
+      } else if (kind === 'win') {
+        playTone(523.25, 0.14, 'triangle', 0, 0.15);
+        playTone(659.25, 0.14, 'triangle', 0.12, 0.15);
+        playTone(783.99, 0.28, 'triangle', 0.24, 0.16);
+      } else if (kind === 'lose') {
+        playTone(329.63, 0.18, 'sawtooth', 0, 0.1);
+        playTone(196.0, 0.35, 'sawtooth', 0.16, 0.1);
+      }
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      muteBtn.textContent = isMuted ? 'Sound: OFF' : 'Sound: ON';
+    }
 
     const WIDTH = 800;
     const HEIGHT = 600;
@@ -181,6 +262,11 @@
       restartBtn.blur();
     });
 
+    muteBtn.addEventListener('click', () => {
+      toggleMute();
+      muteBtn.blur();
+    });
+
     // Input tracking
     const keys = {};
     window.addEventListener('keydown', (e) => {
@@ -190,6 +276,8 @@
       }
       if (gameState === 'start' && (e.code === 'Space' || e.code === 'Enter')) {
         startGame();
+      } else if (e.code === 'KeyM') {
+        toggleMute();
       } else if (e.code === 'KeyR' && gameState !== 'start') {
         restartLevel();
       } else if ((gameState === 'win' || gameState === 'lose') && e.code === 'Space') {
@@ -378,6 +466,7 @@
     }
 
     function startGame() {
+      initAudio();
       initLevel(1);
       gameState = 'playing';
       startBtn.classList.add('hidden');
@@ -423,6 +512,7 @@
       if (timeLeft <= 0) {
         timeLeft = 0;
         gameState = 'lose';
+        playSound('lose');
         return;
       }
 
@@ -432,6 +522,7 @@
       if (player.warmth <= 0) {
         player.warmth = 0;
         gameState = 'lose';
+        playSound('lose');
         return;
       }
 
@@ -479,6 +570,7 @@
         if (player.warmth <= 0) {
           player.warmth = 0;
           gameState = 'lose';
+          playSound('lose');
           return;
         }
       }
@@ -534,6 +626,7 @@
         if (dist < player.radius + floorSwitch.r) {
           floorSwitch.activated = true;
           if (iceWall) iceWall.active = false;
+          playSound('switch');
         }
       }
 
@@ -543,6 +636,7 @@
         if (dist < player.radius + blizzardSwitch.r) {
           blizzardSwitch.activated = true;
           blizzardActive = false;
+          playSound('switch');
         }
       }
 
@@ -556,6 +650,7 @@
           collectedCount++;
           carriedCount++;
           score += 100;
+          playSound('supply');
           if (level === 1) {
             player.warmth = Math.min(player.maxWarmth, player.warmth + 18);
           }
@@ -575,6 +670,7 @@
               winBonusApplied = true;
             }
             gameState = 'win';
+            playSound('win');
           } else {
             shelterWarningTimer = 1.8;
           }
@@ -590,6 +686,8 @@
               winBonusApplied = true;
             }
             gameState = 'win';
+            playSound('win');
+            playSound('win');
           } else if (carriedCount === 0) {
             shelterWarningTimer = 1.8;
           }
