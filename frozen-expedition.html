@@ -192,6 +192,7 @@
     let supplies = [];
     let obstacles = [];
     let icePatches = [];
+    let crackedIcePatches = [];
     let iceWall = null;
     let floorSwitch = null;
     let blizzardSwitch = null;
@@ -242,6 +243,7 @@
       };
 
       if (level === 1) {
+        crackedIcePatches = [];
         iceWall = null;
         floorSwitch = null;
         blizzardSwitch = null;
@@ -320,6 +322,13 @@
           { x: 405, y: 395, rx: 56, ry: 32 },
           { x: 585, y: 315, rx: 52, ry: 30 },
           { x: 685, y: 500, rx: 50, ry: 28 }
+        ];
+
+        // Cracked ice patches in Level 2 (with safer paths around them)
+        crackedIcePatches = [
+          { x: 255, y: 270, rx: 40, ry: 26 },
+          { x: 430, y: 230, rx: 42, ry: 26 },
+          { x: 560, y: 380, rx: 40, ry: 26 }
         ];
 
         // Ice wall blocking the Medkit on the right side
@@ -408,7 +417,7 @@
       }
       if (moveX !== 0) player.facing = moveX > 0 ? 1 : -1;
 
-      // Check if on slippery ice
+      // Check if on slippery ice or cracked ice
       let onIce = false;
       for (const ice of icePatches) {
         const nx = (player.x - ice.x) / ice.rx;
@@ -419,8 +428,28 @@
         }
       }
 
-      const targetVx = moveX * player.speed;
-      const targetVy = moveY * player.speed;
+      let onCrackedIce = false;
+      for (const cIce of crackedIcePatches) {
+        const nx = (player.x - cIce.x) / cIce.rx;
+        const ny = (player.y - cIce.y) / cIce.ry;
+        if (nx * nx + ny * ny <= 1) {
+          onCrackedIce = true;
+          break;
+        }
+      }
+
+      if (onCrackedIce) {
+        player.warmth -= 3 * dt;
+        if (player.warmth <= 0) {
+          player.warmth = 0;
+          gameState = 'lose';
+          return;
+        }
+      }
+
+      const speedMult = onCrackedIce ? 0.5 : 1;
+      const targetVx = moveX * player.speed * speedMult;
+      const targetVy = moveY * player.speed * speedMult;
       const accel = onIce ? 5 : 18;
 
       player.vx += (targetVx - player.vx) * Math.min(1, accel * dt);
@@ -589,6 +618,33 @@
         ctx.beginPath();
         ctx.ellipse(ice.x, ice.y, ice.rx, ice.ry, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawCrackedIcePatches() {
+      for (const cIce of crackedIcePatches) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.strokeStyle = '#0369a1';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(cIce.x, cIce.y, cIce.rx, cIce.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Visible crack lines
+        ctx.strokeStyle = '#0c4a6e';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(cIce.x - cIce.rx * 0.65, cIce.y - 4);
+        ctx.lineTo(cIce.x - 6, cIce.y + 3);
+        ctx.lineTo(cIce.x + cIce.rx * 0.6, cIce.y - 6);
+        ctx.moveTo(cIce.x - 6, cIce.y + 3);
+        ctx.lineTo(cIce.x + 8, cIce.y + cIce.ry * 0.65);
+        ctx.moveTo(cIce.x + 6, cIce.y - cIce.ry * 0.6);
+        ctx.lineTo(cIce.x - 2, cIce.y);
         ctx.stroke();
         ctx.restore();
       }
@@ -963,6 +1019,7 @@
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       drawBackground();
       drawIcePatches();
+      drawCrackedIcePatches();
       drawFloorSwitch();
       drawBlizzardSwitch();
       drawShelter();
