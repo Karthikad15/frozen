@@ -63,8 +63,29 @@
       transform: translateX(-50%) translateY(-1px);
     }
     #start-btn.hidden,
-    #next-level-btn.hidden {
+    #next-level-btn.hidden,
+    #play-again-btn.hidden {
       display: none;
+    }
+    #play-again-btn {
+      position: absolute;
+      left: 50%;
+      top: 385px;
+      transform: translateX(-50%);
+      padding: 10px 28px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #07131f;
+      background: #ffd166;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(255, 209, 102, 0.4);
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    #play-again-btn:hover {
+      background: #ffe08a;
+      transform: translateX(-50%) translateY(-1px);
     }
     #next-level-btn {
       position: absolute;
@@ -110,6 +131,7 @@
     <canvas id="gameCanvas" width="800" height="600"></canvas>
     <button id="start-btn">Start Level 1</button>
     <button id="next-level-btn" class="hidden">Next Level</button>
+    <button id="play-again-btn" class="hidden">Play Again</button>
   </div>
   <button id="restart-btn">Restart Level</button>
   <div class="controls-hint">
@@ -121,6 +143,7 @@
     const ctx = canvas.getContext('2d');
     const startBtn = document.getElementById('start-btn');
     const nextLevelBtn = document.getElementById('next-level-btn');
+    const playAgainBtn = document.getElementById('play-again-btn');
     const restartBtn = document.getElementById('restart-btn');
 
     const WIDTH = 800;
@@ -141,7 +164,16 @@
         initLevel(2);
         gameState = 'playing';
         nextLevelBtn.classList.add('hidden');
+        playAgainBtn.classList.add('hidden');
       }
+    });
+
+    playAgainBtn.addEventListener('click', () => {
+      initLevel(1);
+      gameState = 'start';
+      playAgainBtn.classList.add('hidden');
+      nextLevelBtn.classList.add('hidden');
+      startBtn.classList.remove('hidden');
     });
 
     restartBtn.addEventListener('click', () => {
@@ -350,6 +382,7 @@
       gameState = 'playing';
       startBtn.classList.add('hidden');
       nextLevelBtn.classList.add('hidden');
+      playAgainBtn.classList.add('hidden');
     }
 
     function restartLevel() {
@@ -357,6 +390,7 @@
       gameState = 'playing';
       startBtn.classList.add('hidden');
       nextLevelBtn.classList.add('hidden');
+      playAgainBtn.classList.add('hidden');
     }
 
     function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
@@ -1086,6 +1120,7 @@
       if (gameState === 'start') {
         startBtn.classList.remove('hidden');
         nextLevelBtn.classList.add('hidden');
+        playAgainBtn.classList.add('hidden');
         ctx.fillStyle = 'rgba(7, 19, 31, 0.72)';
         ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -1109,32 +1144,37 @@
         ctx.font = '15px Segoe UI, sans-serif';
         ctx.fillText('Controls: Move with WASD or Arrow Keys', WIDTH / 2, 322);
       } else if (gameState === 'win') {
+        const timeTaken = Math.round(120 - timeLeft);
         if (level === 1) {
           nextLevelBtn.classList.remove('hidden');
+          playAgainBtn.classList.add('hidden');
           drawOverlay(
             'LEVEL 1 COMPLETE!',
-            `Score: ${score}  |  Time Remaining: ${Math.ceil(timeLeft)}s`,
-            'Click Next Level or press R to Replay',
+            'You collected all 3 supplies and reached the shelter!',
+            `Final Score: ${score}  |  Time Taken: ${timeTaken}s`,
             '#3dd6a3'
           );
         } else {
           nextLevelBtn.classList.add('hidden');
+          playAgainBtn.classList.remove('hidden');
           drawOverlay(
             'EXPEDITION COMPLETE!',
-            `Final Score: ${score}  |  Time Remaining: ${Math.ceil(timeLeft)}s`,
-            'Press R or SPACE to Play Again',
+            'You delivered all 6 supplies and survived the blizzard!',
+            `Final Score: ${score}  |  Time Taken: ${timeTaken}s`,
             '#3dd6a3'
           );
         }
       } else if (gameState === 'lose') {
         nextLevelBtn.classList.add('hidden');
+        playAgainBtn.classList.remove('hidden');
+        const timeTaken = Math.round(120 - timeLeft);
         const loseMsg = timeLeft <= 0
-          ? 'Time ran out before reaching the shelter.'
-          : 'Your warmth ran out before reaching the shelter.';
+          ? 'You ran out of time before reaching the shelter.'
+          : 'Your warmth dropped to 0 in the freezing cold.';
         drawOverlay(
           'FROZEN IN THE TUNDRA',
           loseMsg,
-          'Press R or SPACE to Try Again',
+          `Final Score: ${score}  |  Time Taken: ${timeTaken}s`,
           '#ff5e4d'
         );
       }
