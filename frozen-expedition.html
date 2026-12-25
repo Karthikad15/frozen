@@ -50,78 +50,36 @@
       border: none;
       border-radius: 999px;
       cursor: pointer;
-      transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
       margin: 5px;
       pointer-events: auto;
     }
-    .btn:hover:not(:disabled) { transform: translateY(-2px); }
+    .btn:hover:not(:disabled) { transform: translateY(-2px) scale(1.03); filter: brightness(1.06); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-gold {
       background: linear-gradient(180deg, #ffe08a 0%, #f5b942 100%);
       color: #1a1204;
-      box-shadow: 0 4px 14px rgba(245, 185, 66, 0.4);
+      box-shadow: 0 4px 14px rgba(245, 185, 66, 0.45);
     }
-    .btn-gold:hover:not(:disabled) { background: linear-gradient(180deg, #ffeaad 0%, #ffc857 100%); }
-    .btn-green { background: #3dd6a3; color: #07131f; }
-    .btn-secondary { background: #1e4263; color: #e6f4ff; border: 1.5px solid #4fa3d1; }
-    .menu-buttons {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      margin-top: 14%;
-    }
-    .level-grid {
-      display: grid;
-      grid-template-columns: repeat(3, auto);
-      gap: 8px;
-      margin-top: 14%;
-      margin-bottom: 10px;
-    }
-    .end-buttons {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      margin-top: 24%;
-    }
-    .below-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      margin-top: 8px;
-    }
-    .touch-pad {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
+    .btn-green { background: linear-gradient(180deg, #6ef2c4 0%, #2eb88a 100%); color: #07131f; }
+    .btn-secondary { background: linear-gradient(180deg, #27537a 0%, #17344f 100%); color: #e6f4ff; border: 1.5px solid #5cc8ff; }
+    .menu-buttons { display: flex; flex-direction: column; align-items: center; margin-top: 14%; }
+    .level-grid { display: grid; grid-template-columns: repeat(3, auto); gap: 8px; margin-top: 14%; margin-bottom: 10px; }
+    .end-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 24%; }
+    .below-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; margin-top: 8px; }
+    .touch-pad { display: flex; gap: 6px; align-items: center; }
     .t-btn {
-      width: 36px;
-      height: 36px;
-      background: #132a40;
-      color: #e6f4ff;
-      border: 1.5px solid #4fa3d1;
-      border-radius: 8px;
-      font-size: 15px;
-      font-weight: 800;
-      cursor: pointer;
-      touch-action: none;
+      width: 36px; height: 36px; background: #132a40; color: #e6f4ff;
+      border: 1.5px solid #4fa3d1; border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer; touch-action: none;
     }
     .t-btn:active { background: #5cc8ff; color: #07131f; }
-    .controls-hint {
-      margin-top: 4px;
-      font-size: 12px;
-      color: #8ab4d0;
-    }
+    .controls-hint { margin-top: 4px; font-size: 12px; color: #8ab4d0; }
   </style>
 </head>
 <body>
   <div id="game-container">
     <canvas id="gameCanvas" width="800" height="600"></canvas>
 
-    <!-- Front Page -->
     <div id="menu-ui" class="ui-overlay">
       <div class="menu-buttons">
         <button id="start-game-btn" class="btn btn-gold">Start game</button>
@@ -130,18 +88,15 @@
       </div>
     </div>
 
-    <!-- Select Level -->
     <div id="level-ui" class="ui-overlay hidden">
       <div class="level-grid" id="level-grid"></div>
       <button id="level-back-btn" class="btn btn-secondary">Back</button>
     </div>
 
-    <!-- How to Play -->
     <div id="howto-ui" class="ui-overlay hidden">
       <button id="howto-back-btn" class="btn btn-secondary" style="margin-top: 46%;">Back</button>
     </div>
 
-    <!-- Pause Overlay -->
     <div id="pause-ui" class="ui-overlay hidden">
       <div class="end-buttons" style="margin-top: 14%;">
         <button id="resume-btn" class="btn btn-green">Resume</button>
@@ -150,7 +105,6 @@
       </div>
     </div>
 
-    <!-- Win / Lose Overlay -->
     <div id="end-ui" class="ui-overlay hidden">
       <div class="end-buttons">
         <button id="next-level-btn" class="btn btn-green hidden">Next level</button>
@@ -160,7 +114,6 @@
     </div>
   </div>
 
-  <!-- Touch & Utility Controls Below Game -->
   <div class="below-bar">
     <div class="touch-pad">
       <button class="t-btn" data-key="ArrowLeft">◀</button>
@@ -180,6 +133,10 @@
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
     const WIDTH = 800, HEIGHT = 600;
+    const DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = WIDTH * DPR;
+    canvas.height = HEIGHT * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
     // UI Elements
     const menuUI = document.getElementById('menu-ui');
@@ -205,11 +162,8 @@
         if (Array.isArray(saved.levelStars) && saved.levelStars.length === 5) levelStars = saved.levelStars;
       }
     } catch (_) {}
-
     function saveProgress() {
-      try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify({ unlockedLevel, levelStars }));
-      } catch (_) {}
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify({ unlockedLevel, levelStars })); } catch (_) {}
     }
 
     // Web Audio API
@@ -234,19 +188,16 @@
       }
       if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
     }
-
     function playTone(freq, dur, type = 'sine', delay = 0, vol = 0.12) {
       if (isMuted || !audioCtx) return;
       const now = audioCtx.currentTime + delay;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
       osc.type = type; osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(vol, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(gain); gain.connect(audioCtx.destination);
       osc.start(now); osc.stop(now + dur);
     }
-
     function playSound(kind) {
       if (isMuted || !audioCtx) return;
       if (kind === 'supply') { playTone(523.25, 0.1, 'triangle', 0, 0.14); playTone(783.99, 0.14, 'triangle', 0.08, 0.14); }
@@ -256,7 +207,6 @@
       else if (kind === 'win') { playTone(523.25, 0.14, 'triangle', 0, 0.15); playTone(659.25, 0.14, 'triangle', 0.12, 0.15); playTone(783.99, 0.28, 'triangle', 0.24, 0.16); }
       else if (kind === 'lose') { playTone(329.63, 0.18, 'sawtooth', 0, 0.1); playTone(196.0, 0.35, 'sawtooth', 0.16, 0.1); }
     }
-
     function toggleMute() {
       isMuted = !isMuted;
       muteBtn.textContent = isMuted ? 'Sound: OFF (M)' : 'Sound: ON (M)';
@@ -285,23 +235,24 @@
       btn.addEventListener('pointerleave', () => { keys[code] = false; });
     });
 
-    // Snowflakes & Three Mountains
-    const snowflakes = Array.from({ length: 130 }, () => ({
-      x: Math.random() * WIDTH, y: Math.random() * HEIGHT,
-      r: Math.random() * 2.5 + 1, speedY: Math.random() * 45 + 25,
-      speedX: Math.random() * 30 - 15, opacity: Math.random() * 0.6 + 0.3
-    }));
-
+    // 3 Layers of Snowfall + Ground Sparkles & Grass
+    const snowLayers = [
+      Array.from({ length: 45 }, () => ({ x: Math.random() * WIDTH, y: Math.random() * HEIGHT, r: 1.1, sy: 25, sx: -8, op: 0.35 })),
+      Array.from({ length: 50 }, () => ({ x: Math.random() * WIDTH, y: Math.random() * HEIGHT, r: 2.0, sy: 45, sx: -14, op: 0.55 })),
+      Array.from({ length: 35 }, () => ({ x: Math.random() * WIDTH, y: Math.random() * HEIGHT, r: 3.1, sy: 70, sx: -22, op: 0.75 }))
+    ];
+    const sparkles = Array.from({ length: 28 }, () => ({ x: Math.random() * WIDTH, y: 120 + Math.random() * 470, phase: Math.random() * 6 }));
+    const grassTufts = Array.from({ length: 18 }, () => ({ x: 30 + Math.random() * 740, y: 140 + Math.random() * 430 }));
     const mountains = [
-      { x: 0, w: 300, h: 150, color: '#1b354d' },
-      { x: 230, w: 340, h: 185, color: '#244766' },
-      { x: 500, w: 320, h: 145, color: '#1b354d' }
+      { x: 0, w: 300, h: 150, c1: '#1a354d', c2: '#0f2233' },
+      { x: 230, w: 340, h: 185, c1: '#234766', c2: '#132b40' },
+      { x: 500, w: 320, h: 145, c1: '#1a354d', c2: '#0f2233' }
     ];
 
     // Level Entities
     let player, shelter, compass;
     let supplies = [], obstacles = [], trees = [], icePatches = [], crackedIcePatches = [], waterHoles = [], wolves = [], campfires = [];
-    let footprints = [], particles = [], smokePuffs = [];
+    let footprints = [], particles = [], smokePuffs = [], sparks = [];
     let iceWall = null, floorSwitch = null, blizzardSwitch = null;
     let blizzardActive = false, slipperyLevel = false;
     let collectedCount = 0, carriedCount = 0, deliveredCount = 0, totalSupplies = 3, maxCarry = 3;
@@ -315,15 +266,9 @@
       howtoUI.classList.toggle('hidden', state !== 'howToPlay');
       pauseUI.classList.toggle('hidden', state !== 'paused');
       endUI.classList.toggle('hidden', state !== 'win' && state !== 'lose');
-
       if (state === 'selectLevel') renderLevelButtons();
-      if (state === 'win') {
-        nextLevelBtn.classList.toggle('hidden', level >= 5);
-        playAgainBtn.classList.remove('hidden');
-      } else if (state === 'lose') {
-        nextLevelBtn.classList.add('hidden');
-        playAgainBtn.classList.remove('hidden');
-      }
+      if (state === 'win') { nextLevelBtn.classList.toggle('hidden', level >= 5); playAgainBtn.classList.remove('hidden'); }
+      else if (state === 'lose') { nextLevelBtn.classList.add('hidden'); playAgainBtn.classList.remove('hidden'); }
     }
 
     function renderLevelButtons() {
@@ -340,7 +285,6 @@
       }
     }
 
-    // Button listeners
     document.getElementById('start-game-btn').onclick = () => { initAudio(); totalScore = 0; startLevel(1); };
     document.getElementById('select-level-btn').onclick = () => showUI('selectLevel');
     document.getElementById('how-to-play-btn').onclick = () => showUI('howToPlay');
@@ -359,29 +303,24 @@
     pauseBtn.onclick = () => { if (gameState === 'playing' || gameState === 'paused') showUI(gameState === 'playing' ? 'paused' : 'playing'); pauseBtn.blur(); };
     muteBtn.onclick = () => { toggleMute(); muteBtn.blur(); };
 
-    function makeSupply(x, y, type) {
-      return { x, y, r: 14, type, collected: false, bobOffset: Math.random() * Math.PI * 2 };
-    }
-
-    function spawnParticles(x, y, color, count = 12) {
+    function makeSupply(x, y, type) { return { x, y, r: 14, type, collected: false, bobOffset: Math.random() * Math.PI * 2 }; }
+    function makeRock(x, y, w, h, seed) { return { x, y, w, h, seed: seed || (x * 7 + y * 13) }; }
+    function spawnParticles(x, y, color, count = 14) {
       for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2, sp = 35 + Math.random() * 75;
-        particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.55, maxLife: 0.55, color, r: 2 + Math.random() * 2.5 });
+        const a = Math.random() * Math.PI * 2, sp = 35 + Math.random() * 80;
+        particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.6, maxLife: 0.6, color, r: 2 + Math.random() * 2.5 });
       }
     }
 
     function startLevel(targetLevel) {
-      level = targetLevel;
-      score = 0;
+      level = targetLevel; score = 0;
       levelDuration = level === 2 ? 140 : level === 5 ? 150 : 120;
       timeLeft = levelDuration;
       collectedCount = 0; carriedCount = 0; deliveredCount = 0;
-      hasMoved = level > 1;
-      shelterWarningTimer = 0; wolfInvulnTimer = 0; winBonusApplied = false; compassFound = false; loseReason = '';
-      footprints = []; particles = []; smokePuffs = [];
-      storyTimer = 3.2;
+      hasMoved = level > 1; shelterWarningTimer = 0; wolfInvulnTimer = 0; winBonusApplied = false; compassFound = false; loseReason = '';
+      footprints = []; particles = []; smokePuffs = []; sparks = []; storyTimer = 3.2;
 
-      player = { x: 65, y: 520, radius: 14, speed: 175, vx: 0, vy: 0, warmth: 100, maxWarmth: 100, facing: 1, walkPhase: 0, stepDist: 0 };
+      player = { x: 65, y: 520, radius: 14, speed: 175, vx: 0, vy: 0, warmth: 100, maxWarmth: 100, facingX: 1, facingY: 0, walkPhase: 0, stepDist: 0 };
       shelter = { x: 715, y: 115, w: 58, h: 52 };
 
       supplies = []; obstacles = []; trees = []; icePatches = []; crackedIcePatches = []; waterHoles = []; wolves = []; campfires = [];
@@ -402,9 +341,9 @@
         compass = { x: 735, y: 525, r: 11, collected: false };
         campfires = [{ x: 320, y: 190, r: 16 }];
         obstacles = [
-          { x: 165, y: 315, w: 56, h: 44 }, { x: 350, y: 270, w: 68, h: 46 },
-          { x: 245, y: 145, w: 58, h: 42 }, { x: 495, y: 215, w: 62, h: 48 },
-          { x: 455, y: 445, w: 64, h: 46 }, { x: 625, y: 320, w: 58, h: 46 }
+          makeRock(165, 315, 56, 44, 1), makeRock(350, 270, 68, 46, 2),
+          makeRock(245, 145, 58, 42, 3), makeRock(495, 215, 62, 48, 4),
+          makeRock(455, 445, 64, 46, 5), makeRock(625, 320, 58, 46, 6)
         ];
         trees = [{ x: 145, y: 415, r: 20 }, { x: 640, y: 215, r: 20 }];
         icePatches = [{ x: 260, y: 260, rx: 52, ry: 30 }, { x: 460, y: 365, rx: 58, ry: 34 }];
@@ -417,11 +356,11 @@
         compass = { x: 745, y: 545, r: 11, collected: false };
         campfires = [{ x: 380, y: 145, r: 16 }];
         obstacles = [
-          { x: 135, y: 430, w: 64, h: 48 }, { x: 135, y: 270, w: 60, h: 46 },
-          { x: 240, y: 140, w: 58, h: 46 }, { x: 255, y: 350, w: 66, h: 48 },
-          { x: 320, y: 470, w: 60, h: 44 }, { x: 365, y: 215, w: 64, h: 46 },
-          { x: 465, y: 315, w: 62, h: 48 }, { x: 495, y: 145, w: 60, h: 44 },
-          { x: 535, y: 445, w: 64, h: 48 }, { x: 645, y: 395, w: 56, h: 46 }
+          makeRock(135, 430, 64, 48, 11), makeRock(135, 270, 60, 46, 12),
+          makeRock(240, 140, 58, 46, 13), makeRock(255, 350, 66, 48, 14),
+          makeRock(320, 470, 60, 44, 15), makeRock(365, 215, 64, 46, 16),
+          makeRock(465, 315, 62, 48, 17), makeRock(495, 145, 60, 44, 18),
+          makeRock(535, 445, 64, 48, 19), makeRock(645, 395, 56, 46, 20)
         ];
         trees = [{ x: 630, y: 255, r: 20 }, { x: 645, y: 140, r: 18 }];
         crackedIcePatches = [{ x: 255, y: 270, rx: 40, ry: 26 }, { x: 430, y: 230, rx: 42, ry: 26 }, { x: 560, y: 380, rx: 40, ry: 26 }];
@@ -438,8 +377,8 @@
         compass = { x: 745, y: 540, r: 11, collected: false };
         campfires = [{ x: 260, y: 300, r: 16 }];
         obstacles = [
-          { x: 180, y: 340, w: 60, h: 44 }, { x: 350, y: 270, w: 64, h: 46 },
-          { x: 520, y: 210, w: 60, h: 44 }, { x: 480, y: 410, w: 62, h: 46 }
+          makeRock(180, 340, 60, 44, 21), makeRock(350, 270, 64, 46, 22),
+          makeRock(520, 210, 60, 44, 23), makeRock(480, 410, 62, 46, 24)
         ];
         waterHoles = [
           { x: 230, y: 215, r: 26 }, { x: 330, y: 390, r: 28 }, { x: 540, y: 335, r: 28 },
@@ -454,8 +393,8 @@
         compass = { x: 80, y: 260, r: 11, collected: false };
         campfires = [{ x: 365, y: 345, r: 16 }];
         obstacles = [
-          { x: 165, y: 320, w: 60, h: 46 }, { x: 285, y: 195, w: 64, h: 46 },
-          { x: 455, y: 300, w: 64, h: 48 }, { x: 520, y: 455, w: 62, h: 46 }
+          makeRock(165, 320, 60, 46, 31), makeRock(285, 195, 64, 46, 32),
+          makeRock(455, 300, 64, 48, 33), makeRock(520, 455, 62, 46, 34)
         ];
         trees = [{ x: 590, y: 195, r: 20 }];
         wolves = [
@@ -471,11 +410,11 @@
         compass = { x: 745, y: 545, r: 11, collected: false };
         campfires = [{ x: 380, y: 145, r: 16 }];
         obstacles = [
-          { x: 135, y: 430, w: 64, h: 48 }, { x: 135, y: 270, w: 60, h: 46 },
-          { x: 240, y: 140, w: 58, h: 46 }, { x: 255, y: 350, w: 66, h: 48 },
-          { x: 320, y: 470, w: 60, h: 44 }, { x: 365, y: 215, w: 64, h: 46 },
-          { x: 465, y: 315, w: 62, h: 48 }, { x: 495, y: 145, w: 60, h: 44 },
-          { x: 535, y: 445, w: 64, h: 48 }, { x: 645, y: 395, w: 56, h: 46 }
+          makeRock(135, 430, 64, 48, 41), makeRock(135, 270, 60, 46, 42),
+          makeRock(240, 140, 58, 46, 43), makeRock(255, 350, 66, 48, 44),
+          makeRock(320, 470, 60, 44, 45), makeRock(365, 215, 64, 46, 46),
+          makeRock(465, 315, 62, 48, 47), makeRock(495, 145, 60, 44, 48),
+          makeRock(535, 445, 64, 48, 49), makeRock(645, 395, 56, 46, 50)
         ];
         trees = [{ x: 630, y: 255, r: 20 }, { x: 645, y: 140, r: 18 }];
         crackedIcePatches = [{ x: 255, y: 270, rx: 40, ry: 26 }, { x: 430, y: 230, rx: 42, ry: 26 }];
@@ -491,18 +430,11 @@
     }
 
     function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
-      const closestX = Math.max(rx, Math.min(cx, rx + rw));
-      const closestY = Math.max(ry, Math.min(cy, ry + rh));
+      const closestX = Math.max(rx, Math.min(cx, rx + rw)), closestY = Math.max(ry, Math.min(cy, ry + rh));
       const dx = cx - closestX, dy = cy - closestY;
       return dx * dx + dy * dy < cr * cr;
     }
-
-    function triggerLose(reason) {
-      loseReason = reason;
-      playSound('lose');
-      showUI('lose');
-    }
-
+    function triggerLose(reason) { loseReason = reason; playSound('lose'); showUI('lose'); }
     function triggerWin() {
       if (!winBonusApplied) {
         score += Math.ceil(timeLeft) * 5 + Math.ceil(player.warmth) * 2;
@@ -512,27 +444,23 @@
         winBonusApplied = true;
       }
       if (level >= unlockedLevel && level < 5) unlockedLevel = level + 1;
-      saveProgress();
-      playSound('win');
-      showUI('win');
+      saveProgress(); playSound('win'); showUI('win');
     }
 
     function update(dt) {
       const snowMult = blizzardActive ? 2.4 : 1;
-      const windX = blizzardActive ? -95 : -12;
-      for (const flake of snowflakes) {
-        flake.y += flake.speedY * snowMult * dt;
-        flake.x += (flake.speedX + windX + Math.sin(flake.y * 0.02) * 12) * dt;
-        if (flake.y > HEIGHT) { flake.y = -5; flake.x = Math.random() * WIDTH; }
-        if (flake.x > WIDTH) flake.x = 0;
-        if (flake.x < 0) flake.x = WIDTH;
+      const windX = blizzardActive ? -85 : -10;
+      for (const layer of snowLayers) {
+        for (const f of layer) {
+          f.y += f.sy * snowMult * dt;
+          f.x += (f.sx + windX + Math.sin(f.y * 0.02) * 10) * dt;
+          if (f.y > HEIGHT) { f.y = -5; f.x = Math.random() * WIDTH; }
+          if (f.x > WIDTH) f.x = 0;
+          if (f.x < 0) f.x = WIDTH;
+        }
       }
 
-      if (gameState === 'menu') {
-        menuWalkerX += 60 * dt;
-        if (menuWalkerX > WIDTH + 40) menuWalkerX = -40;
-        return;
-      }
+      if (gameState === 'menu') { menuWalkerX += 60 * dt; if (menuWalkerX > WIDTH + 40) menuWalkerX = -40; return; }
       if (gameState !== 'playing') return;
 
       if (storyTimer > 0) storyTimer = Math.max(0, storyTimer - dt);
@@ -543,24 +471,24 @@
       for (const cIce of crackedIcePatches) {
         if (((player.x - cIce.x) / cIce.rx) ** 2 + ((player.y - cIce.y) / cIce.ry) ** 2 <= 1) { onCrackedIce = true; break; }
       }
-      const warmthMult = (blizzardActive ? 2 : 1) * (onCrackedIce ? 2 : 1);
-      player.warmth -= warmthMult * dt;
+      player.warmth -= (blizzardActive ? 2 : 1) * (onCrackedIce ? 2 : 1) * dt;
       if (player.warmth <= 0) { player.warmth = 0; triggerLose('Your warmth dropped to 0 in the freezing cold.'); return; }
 
       if (wolfInvulnTimer > 0) wolfInvulnTimer = Math.max(0, wolfInvulnTimer - dt);
       if (shelterWarningTimer > 0) shelterWarningTimer = Math.max(0, shelterWarningTimer - dt);
 
-      // Campfires restore warmth
       for (const cf of campfires) {
         if (Math.hypot(player.x - cf.x, player.y - cf.y) < player.radius + cf.r + 18) {
           player.warmth = Math.min(player.maxWarmth, player.warmth + 12 * dt);
         }
+        if (Math.random() < 6 * dt) sparks.push({ x: cf.x + (Math.random() - 0.5) * 10, y: cf.y - 6, vy: -28 - Math.random() * 20, vx: (Math.random() - 0.5) * 16, life: 0.7 });
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        sparks[i].x += sparks[i].vx * dt; sparks[i].y += sparks[i].vy * dt;
+        sparks[i].life -= dt; if (sparks[i].life <= 0) sparks.splice(i, 1);
       }
 
-      // Chimney smoke
-      if (Math.random() < 4 * dt) {
-        smokePuffs.push({ x: shelter.x + 44, y: shelter.y - 12, vy: -18, vx: 8, life: 1.4 });
-      }
+      if (Math.random() < 4 * dt) smokePuffs.push({ x: shelter.x + 44, y: shelter.y - 12, vy: -18, vx: 8, life: 1.4 });
       for (let i = smokePuffs.length - 1; i >= 0; i--) {
         smokePuffs[i].x += smokePuffs[i].vx * dt; smokePuffs[i].y += smokePuffs[i].vy * dt;
         smokePuffs[i].life -= dt; if (smokePuffs[i].life <= 0) smokePuffs.splice(i, 1);
@@ -573,32 +501,26 @@
       if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
       if (moveX !== 0 || moveY !== 0) hasMoved = true;
       if (moveX !== 0 && moveY !== 0) { const inv = 1 / Math.SQRT2; moveX *= inv; moveY *= inv; }
-      if (moveX !== 0) player.facing = moveX > 0 ? 1 : -1;
+      if (moveX !== 0) { player.facingX = moveX > 0 ? 1 : -1; player.facingY = 0; }
+      else if (moveY !== 0) { player.facingY = moveY > 0 ? 1 : -1; }
 
       let onIce = slipperyLevel;
       for (const ice of icePatches) {
         if (((player.x - ice.x) / ice.rx) ** 2 + ((player.y - ice.y) / ice.ry) ** 2 <= 1) { onIce = true; break; }
       }
-
-      const speedMult = onCrackedIce ? 0.55 : 1;
-      const accel = onIce ? 4.2 : 18;
+      const speedMult = onCrackedIce ? 0.55 : 1, accel = onIce ? 4.2 : 18;
       player.vx += (moveX * player.speed * speedMult - player.vx) * Math.min(1, accel * dt);
       player.vy += (moveY * player.speed * speedMult - player.vy) * Math.min(1, accel * dt);
-      player.x += player.vx * dt;
-      player.y += player.vy * dt;
+      player.x += player.vx * dt; player.y += player.vy * dt;
 
       player.x = Math.max(player.radius + 6, Math.min(WIDTH - player.radius - 6, player.x));
       player.y = Math.max(95 + player.radius, Math.min(HEIGHT - player.radius - 6, player.y));
 
       const spd = Math.hypot(player.vx, player.vy);
       if (spd > 15) {
-        player.walkPhase += dt * 10;
+        player.walkPhase += dt * 11;
         player.stepDist += spd * dt;
-        if (player.stepDist > 26) {
-          player.stepDist = 0;
-          footprints.push({ x: player.x, y: player.y + 12, life: 2.5 });
-          playSound('step');
-        }
+        if (player.stepDist > 26) { player.stepDist = 0; footprints.push({ x: player.x, y: player.y + 10, life: 2.5 }); playSound('step'); }
       }
       for (let i = footprints.length - 1; i >= 0; i--) { footprints[i].life -= dt; if (footprints[i].life <= 0) footprints.splice(i, 1); }
       for (let i = particles.length - 1; i >= 0; i--) {
@@ -606,11 +528,9 @@
         particles[i].life -= dt; if (particles[i].life <= 0) particles.splice(i, 1);
       }
 
-      // Solid rocks & ice wall
       const solidBoxes = iceWall && iceWall.active ? [...obstacles, iceWall] : obstacles;
       for (const obs of solidBoxes) {
-        const cx = Math.max(obs.x, Math.min(player.x, obs.x + obs.w));
-        const cy = Math.max(obs.y, Math.min(player.y, obs.y + obs.h));
+        const cx = Math.max(obs.x, Math.min(player.x, obs.x + obs.w)), cy = Math.max(obs.y, Math.min(player.y, obs.y + obs.h));
         const dx = player.x - cx, dy = player.y - cy, distSq = dx * dx + dy * dy;
         if (distSq < player.radius * player.radius) {
           const dist = Math.sqrt(distSq);
@@ -620,14 +540,11 @@
           } else {
             const lp = player.x - obs.x, rp = obs.x + obs.w - player.x, tp = player.y - obs.y, bp = obs.y + obs.h - player.y;
             const m = Math.min(lp, rp, tp, bp);
-            if (m === lp) player.x = obs.x - player.radius;
-            else if (m === rp) player.x = obs.x + obs.w + player.radius;
-            else if (m === tp) player.y = obs.y - player.radius;
-            else player.y = obs.y + obs.h + player.radius;
+            if (m === lp) player.x = obs.x - player.radius; else if (m === rp) player.x = obs.x + obs.w + player.radius;
+            else if (m === tp) player.y = obs.y - player.radius; else player.y = obs.y + obs.h + player.radius;
           }
         }
       }
-      // Solid pine trees
       for (const tr of trees) {
         const dx = player.x - tr.x, dy = player.y - tr.y, dist = Math.hypot(dx, dy);
         if (dist < player.radius + tr.r && dist > 0) {
@@ -635,32 +552,22 @@
           player.x += (dx / dist) * overlap; player.y += (dy / dist) * overlap;
         }
       }
-
-      // Water holes
       for (const hole of waterHoles) {
         if (Math.hypot(player.x - hole.x, player.y - hole.y) < player.radius + hole.r - 4) {
-          player.warmth = Math.max(0, player.warmth - 20);
-          playSound('lose');
+          player.warmth = Math.max(0, player.warmth - 20); playSound('lose');
           if (player.warmth <= 0) { triggerLose('You fell into icy water and froze.'); return; }
           player.x = 65; player.y = 520; player.vx = 0; player.vy = 0;
         }
       }
-
-      // Wolves
       for (const w of wolves) {
         const tx = w.dir === 1 ? w.bx : w.ax, ty = w.dir === 1 ? w.by : w.ay;
         const dx = tx - w.x, dy = ty - w.y, dist = Math.hypot(dx, dy);
-        if (dist < 4) w.dir *= -1;
-        else { w.x += (dx / dist) * w.speed * dt; w.y += (dy / dist) * w.speed * dt; }
+        if (dist < 4) w.dir *= -1; else { w.x += (dx / dist) * w.speed * dt; w.y += (dy / dist) * w.speed * dt; }
         if (wolfInvulnTimer <= 0 && Math.hypot(player.x - w.x, player.y - w.y) < player.radius + w.r) {
-          player.warmth = Math.max(0, player.warmth - 20);
-          wolfInvulnTimer = 2.0;
-          playSound('lose');
+          player.warmth = Math.max(0, player.warmth - 20); wolfInvulnTimer = 2.0; playSound('lose');
           if (player.warmth <= 0) { triggerLose('A wolf drained the last of your warmth.'); return; }
         }
       }
-
-      // Levers
       if (floorSwitch && !floorSwitch.activated && Math.hypot(player.x - floorSwitch.x, player.y - floorSwitch.y) < player.radius + floorSwitch.r) {
         floorSwitch.activated = true; if (iceWall) iceWall.active = false;
         spawnParticles(floorSwitch.x, floorSwitch.y, '#3dd6a3', 14); playSound('switch');
@@ -670,131 +577,154 @@
         if (windGain && audioCtx && !isMuted) windGain.gain.setValueAtTime(0.02, audioCtx.currentTime);
         spawnParticles(blizzardSwitch.x, blizzardSwitch.y, '#3dd6a3', 14); playSound('switch');
       }
-
-      // Golden Compass
       if (compass && !compass.collected && Math.hypot(player.x - compass.x, player.y - compass.y) < player.radius + compass.r) {
         compass.collected = true; compassFound = true; score += 500;
         spawnParticles(compass.x, compass.y, '#ffd166', 18); playSound('compass');
       }
-
-      // Supplies
       const usesCarryLimit = level === 2 || level === 5;
       for (const item of supplies) {
         if (item.collected) continue;
         if (Math.hypot(player.x - item.x, player.y - item.y) < player.radius + item.r) {
           if (usesCarryLimit && carriedCount >= maxCarry) continue;
           item.collected = true; collectedCount++; carriedCount++; score += 100;
-          spawnParticles(item.x, item.y, item.type === 'food' ? '#f59e0b' : item.type === 'fuel' ? '#ef4444' : '#10b981', 12);
+          spawnParticles(item.x, item.y, item.type === 'food' ? '#f59e0b' : item.type === 'fuel' ? '#ef4444' : '#10b981', 14);
           playSound('supply');
           if (!usesCarryLimit) player.warmth = Math.min(player.maxWarmth, player.warmth + 15);
         }
       }
-
-      // Cabin
       if (circleRectCollide(player.x, player.y, player.radius, shelter.x, shelter.y, shelter.w, shelter.h)) {
         if (!usesCarryLimit) {
-          if (collectedCount === totalSupplies) triggerWin();
-          else shelterWarningTimer = 1.8;
+          if (collectedCount === totalSupplies) triggerWin(); else shelterWarningTimer = 1.8;
         } else {
           if (carriedCount > 0) {
             deliveredCount += carriedCount; carriedCount = 0;
-            player.warmth = Math.min(player.maxWarmth, player.warmth + 25);
-            playSound('supply');
+            player.warmth = Math.min(player.maxWarmth, player.warmth + 25); playSound('supply');
           }
-          if (deliveredCount === totalSupplies) triggerWin();
-          else if (carriedCount === 0) shelterWarningTimer = 1.8;
+          if (deliveredCount === totalSupplies) triggerWin(); else if (carriedCount === 0) shelterWarningTimer = 1.8;
         }
       }
     }
 
-    function drawExplorer(x, y, facing, walkPhase, shivering, scale = 1) {
+    // Storybook Explorer (70px tall, feet at y+10)
+    function drawExplorer(x, y, facingX, walkPhase, shivering, scale = 1) {
       ctx.save();
-      ctx.translate(x + (shivering ? (Math.random() - 0.5) * 2.5 : 0), y);
+      ctx.translate(x + (shivering ? (Math.random() - 0.5) * 2.5 : 0), y + 10);
       ctx.scale(scale, scale);
-      const swing = Math.sin(walkPhase) * 4.5;
+      const legSwing = Math.sin(walkPhase) * 6;
+      const kneeBend = Math.abs(Math.cos(walkPhase)) * 3;
 
-      // Shadow
-      ctx.fillStyle = 'rgba(20, 45, 70, 0.25)';
-      ctx.beginPath(); ctx.ellipse(0, 14, 12, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+      // Soft shadow
+      ctx.fillStyle = 'rgba(15, 35, 58, 0.28)';
+      ctx.beginPath(); ctx.ellipse(0, 0, 15, 5, 0, 0, Math.PI * 2); ctx.fill();
 
-      // Backpack
-      ctx.fillStyle = '#5c4033'; ctx.fillRect(-facing * 11 - 3, -6, 7, 13);
+      // Backpack + rolled bedroll
+      ctx.fillStyle = '#5c4033'; ctx.strokeStyle = '#2d1c13'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(-facingX * 12 - 5, -40, 10, 22, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#a3b18a';
+      ctx.beginPath(); ctx.roundRect(-facingX * 12 - 6, -46, 12, 7, 3); ctx.fill(); ctx.stroke();
 
-      // Legs & Boots
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(-5, 6 + swing * 0.4, 4, 8);
-      ctx.fillRect(1, 6 - swing * 0.4, 4, 8);
+      // Trousers & Boots with bending knees
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-4, -18); ctx.lineTo(-5 + legSwing * 0.5, -9); ctx.lineTo(-6 + legSwing, -2 - kneeBend * 0.3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(4, -18); ctx.lineTo(5 - legSwing * 0.5, -9); ctx.lineTo(6 - legSwing, -2); ctx.stroke();
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-6, 12 + swing * 0.4, 5, 4);
-      ctx.fillRect(1, 12 - swing * 0.4, 5, 4);
+      ctx.beginPath(); ctx.ellipse(-6 + legSwing, -1, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(6 - legSwing, -1, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
 
-      // Swinging Arms
-      ctx.strokeStyle = '#c83e2f'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-7, -1); ctx.lineTo(-10, 5 - swing * 0.5); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(7, -1); ctx.lineTo(10, 5 + swing * 0.5); ctx.stroke();
-
-      // Red Jacket & Yellow Zip
-      ctx.fillStyle = '#e04f3e';
-      ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#1b2836'; ctx.lineWidth = 1.5; ctx.stroke();
+      // Red Parka
+      const parkaGrad = ctx.createLinearGradient(-12, -44, 12, -16);
+      parkaGrad.addColorStop(0, '#ef4444'); parkaGrad.addColorStop(1, '#991b1b');
+      ctx.fillStyle = parkaGrad; ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.roundRect(-11, -42, 22, 25, 6); ctx.fill(); ctx.stroke();
+      // Yellow zip
       ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(facing * 2, -6); ctx.lineTo(facing * 2, 8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(facingX * 2, -40); ctx.lineTo(facingX * 2, -18); ctx.stroke();
 
-      // Fur Hood & Face
+      // Blowing Scarf
+      const scarfWave = Math.sin(performance.now() * 0.008) * 3;
+      ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-facingX * 4, -40); ctx.quadraticCurveTo(-facingX * 18, -42 + scarfWave, -facingX * 24, -34 + scarfWave);
+      ctx.lineTo(-facingX * 20, -30 + scarfWave); ctx.quadraticCurveTo(-facingX * 12, -36, -facingX * 2, -36); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Swinging Arms & Gloves
+      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.moveTo(-9, -36); ctx.lineTo(-13, -24 - legSwing * 0.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(9, -36); ctx.lineTo(13, -24 + legSwing * 0.5); ctx.stroke();
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.arc(-13, -23 - legSwing * 0.5, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(13, -23 + legSwing * 0.5, 3.2, 0, Math.PI * 2); ctx.fill();
+
+      // Fur-trimmed Hood & Face
+      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, -52, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#fde68a';
-      ctx.beginPath(); ctx.arc(facing * 2, -6, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#fff6e8'; ctx.lineWidth = 2.5; ctx.stroke();
-      ctx.fillStyle = '#1b2836';
-      ctx.beginPath(); ctx.arc(facing * 4 - 2, -7, 1.4, 0, Math.PI * 2); ctx.arc(facing * 4 + 2, -7, 1.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(facingX * 2, -52, 8.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.arc(facingX * 4 - 2.5, -53, 1.5, 0, Math.PI * 2); ctx.arc(facingX * 4 + 2.5, -53, 1.5, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
     function drawBackground() {
-      const sky = ctx.createLinearGradient(0, 0, 0, 140);
+      const sky = ctx.createLinearGradient(0, 0, 0, 145);
       sky.addColorStop(0, '#071422'); sky.addColorStop(1, '#26537a');
-      ctx.fillStyle = sky; ctx.fillRect(0, 0, WIDTH, 140);
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, WIDTH, 145);
 
-      // Moving Northern Lights
       const shift = Math.sin(performance.now() * 0.0008) * 60;
       const aurora = ctx.createLinearGradient(100 + shift, 10, 680 + shift, 95);
       aurora.addColorStop(0, 'rgba(62, 224, 180, 0)');
-      aurora.addColorStop(0.5, 'rgba(62, 224, 180, 0.22)');
+      aurora.addColorStop(0.5, 'rgba(62, 224, 180, 0.24)');
       aurora.addColorStop(1, 'rgba(100, 180, 255, 0)');
       ctx.fillStyle = aurora; ctx.fillRect(0, 0, WIDTH, 115);
 
       for (const m of mountains) {
-        ctx.fillStyle = m.color;
+        ctx.fillStyle = m.c1;
         ctx.beginPath(); ctx.moveTo(m.x, 125); ctx.lineTo(m.x + m.w * 0.5, 125 - m.h); ctx.lineTo(m.x + m.w, 125); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#d7ecfa';
+        ctx.fillStyle = m.c2;
+        ctx.beginPath(); ctx.moveTo(m.x + m.w * 0.5, 125 - m.h); ctx.lineTo(m.x + m.w, 125); ctx.lineTo(m.x + m.w * 0.5, 125); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#e2f1fc';
         ctx.beginPath(); ctx.moveTo(m.x + m.w * 0.5, 125 - m.h); ctx.lineTo(m.x + m.w * 0.36, 125 - m.h * 0.65); ctx.lineTo(m.x + m.w * 0.5, 125 - m.h * 0.72); ctx.lineTo(m.x + m.w * 0.64, 125 - m.h * 0.65); ctx.closePath(); ctx.fill();
       }
 
       const snow = ctx.createLinearGradient(0, 100, 0, HEIGHT);
       snow.addColorStop(0, slipperyLevel ? '#bde0f5' : '#cfe6f5');
-      snow.addColorStop(1, slipperyLevel ? '#d6eefc' : '#e8f4fc');
+      snow.addColorStop(1, slipperyLevel ? '#d6eefc' : '#eaf5fc');
       ctx.fillStyle = snow; ctx.fillRect(0, 100, WIDTH, HEIGHT - 100);
+
+      // Snow sparkles & dead grass
+      for (const s of sparkles) {
+        const a = 0.25 + 0.5 * Math.abs(Math.sin(performance.now() * 0.003 + s.phase));
+        ctx.fillStyle = `rgba(255, 255, 255, ${a})`;
+        ctx.fillRect(s.x, s.y, 2, 2);
+      }
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+      for (const g of grassTufts) {
+        ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(g.x - 3, g.y - 6); ctx.moveTo(g.x, g.y); ctx.lineTo(g.x + 2, g.y - 7); ctx.stroke();
+      }
     }
 
     function drawHUD() {
-      ctx.fillStyle = 'rgba(9, 25, 42, 0.9)'; ctx.fillRect(0, 0, WIDTH, 48);
-      ctx.strokeStyle = '#4fa3d1'; ctx.lineWidth = 2;
+      const hudGrad = ctx.createLinearGradient(0, 0, 0, 48);
+      hudGrad.addColorStop(0, '#3b2414'); hudGrad.addColorStop(1, '#24150b');
+      ctx.fillStyle = hudGrad; ctx.fillRect(0, 0, WIDTH, 48);
+      ctx.strokeStyle = '#8ecae6'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(0, 48); ctx.lineTo(WIDTH, 48); ctx.stroke();
 
       ctx.font = 'bold 14px Nunito, sans-serif'; ctx.textAlign = 'left';
-      ctx.fillStyle = '#5cc8ff'; ctx.fillText(`Lv ${level}`, 14, 29);
+      ctx.fillStyle = '#8ecae6'; ctx.fillText(`Lv ${level}`, 14, 29);
 
-      ctx.fillStyle = '#e6f4ff'; ctx.fillText('Warmth:', 68, 29);
-      ctx.fillStyle = '#1f3b54'; ctx.fillRect(132, 17, 100, 14);
+      // Flame icon + Warmth bar
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(72, 24, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1f3b54'; ctx.fillRect(86, 17, 110, 14);
       const wp = Math.max(0, player.warmth / player.maxWarmth);
       ctx.fillStyle = wp > 0.6 ? '#3dd6a3' : wp > 0.3 ? '#ffd166' : '#ff5e4d';
-      ctx.fillRect(132, 17, 100 * wp, 14);
-      ctx.fillStyle = '#e6f4ff'; ctx.fillText(`${Math.ceil(player.warmth)}`, 240, 29);
+      ctx.fillRect(86, 17, 110 * wp, 14);
+      ctx.fillStyle = '#e6f4ff'; ctx.fillText(`${Math.ceil(player.warmth)}`, 204, 29);
 
       ctx.fillStyle = '#ffd166';
-      if (level === 2 || level === 5) ctx.fillText(`Carry: ${carriedCount}/${maxCarry}  Deliv: ${deliveredCount}/${totalSupplies}`, 290, 29);
-      else ctx.fillText(`Supplies: ${collectedCount}/${totalSupplies}`, 310, 29);
+      if (level === 2 || level === 5) ctx.fillText(`Carry: ${carriedCount}/${maxCarry}  Deliv: ${deliveredCount}/${totalSupplies}`, 265, 29);
+      else ctx.fillText(`Supplies: ${collectedCount}/${totalSupplies}`, 285, 29);
 
-      ctx.fillStyle = '#e6f4ff'; ctx.fillText(`Score: ${score}`, 535, 29);
+      ctx.fillStyle = '#e6f4ff'; ctx.fillText(`Score: ${score}`, 520, 29);
       ctx.textAlign = 'right'; ctx.fillStyle = timeLeft <= 20 ? '#ff5e4d' : '#b6d8f0';
       ctx.fillText(`Time: ${Math.ceil(timeLeft)}s`, WIDTH - 14, 29);
 
@@ -812,26 +742,23 @@
       drawBackground();
 
       if (gameState === 'menu' || gameState === 'selectLevel' || gameState === 'howToPlay') {
-        // Snowy hill on front page
         ctx.fillStyle = '#dceef9';
         ctx.beginPath(); ctx.ellipse(WIDTH / 2, 590, 460, 90, 0, Math.PI, Math.PI * 2); ctx.fill();
-        for (const f of snowflakes) { ctx.fillStyle = `rgba(255,255,255,${f.opacity})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); }
-        if (gameState === 'menu') drawExplorer(menuWalkerX, 515, 1, performance.now() * 0.008, false, 1.8);
+        for (const layer of snowLayers) for (const f of layer) { ctx.fillStyle = `rgba(255,255,255,${f.op})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); }
+        if (gameState === 'menu') drawExplorer(menuWalkerX, 515, 1, performance.now() * 0.008, false, 1.35);
         ctx.fillStyle = 'rgba(7, 19, 31, 0.45)'; ctx.fillRect(0, 0, WIDTH, HEIGHT);
         ctx.textAlign = 'center';
-        ctx.shadowColor = 'rgba(92, 200, 255, 0.7)'; ctx.shadowBlur = 16;
+        ctx.shadowColor = 'rgba(92, 200, 255, 0.75)'; ctx.shadowBlur = 18;
         ctx.fillStyle = '#e6f4ff'; ctx.font = '800 44px Cinzel, serif';
         ctx.fillText('FROZEN EXPEDITION', WIDTH / 2, 125);
         ctx.shadowBlur = 0;
         if (gameState === 'selectLevel') {
-          ctx.fillStyle = '#ffd166'; ctx.font = '700 22px Cinzel, serif';
-          ctx.fillText('SELECT LEVEL', WIDTH / 2, 180);
+          ctx.fillStyle = '#ffd166'; ctx.font = '700 22px Cinzel, serif'; ctx.fillText('SELECT LEVEL', WIDTH / 2, 180);
         } else if (gameState === 'howToPlay') {
-          ctx.fillStyle = '#ffd166'; ctx.font = '700 22px Cinzel, serif';
-          ctx.fillText('HOW TO PLAY', WIDTH / 2, 175);
+          ctx.fillStyle = '#ffd166'; ctx.font = '700 22px Cinzel, serif'; ctx.fillText('HOW TO PLAY', WIDTH / 2, 175);
           ctx.fillStyle = '#e6f4ff'; ctx.font = '600 15px Nunito, sans-serif';
           ctx.fillText('• Move with Arrow Keys, WASD, or touch buttons. P: Pause, R: Restart, M: Mute.', WIDTH / 2, 225);
-          ctx.fillText('• Collect all supplies and reach the log cabin before warmth or time hits 0.', WIDTH / 2, 255);
+          ctx.fillText('• Collect all supplies and reach the cabin before warmth or time hits 0.', WIDTH / 2, 255);
           ctx.fillText('• Warm up at campfires, find the golden compass (+500), and avoid wolves & water!', WIDTH / 2, 285);
         }
         return;
@@ -855,14 +782,25 @@
         ctx.fillStyle = '#0c4a6e'; ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
+
+      // Campfires with stones, logs, flames & sparks
       for (const cf of campfires) {
-        ctx.fillStyle = 'rgba(255, 160, 60, 0.22)'; ctx.beginPath(); ctx.arc(cf.x, cf.y, cf.r + 18, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#78350f'; ctx.fillRect(cf.x - 10, cf.y + 4, 20, 6);
-        ctx.fillStyle = '#f97316';
-        ctx.beginPath(); ctx.moveTo(cf.x - 8, cf.y + 4); ctx.lineTo(cf.x, cf.y - 14 - Math.sin(performance.now() * 0.01) * 3); ctx.lineTo(cf.x + 8, cf.y + 4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255, 160, 60, 0.24)'; ctx.beginPath(); ctx.arc(cf.x, cf.y, cf.r + 22, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#475569';
+        for (let a = 0; a < 6; a++) {
+          const ang = (a / 6) * Math.PI * 2;
+          ctx.beginPath(); ctx.arc(cf.x + Math.cos(ang) * 11, cf.y + Math.sin(ang) * 7 + 3, 3.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#78350f'; ctx.fillRect(cf.x - 10, cf.y + 2, 20, 5);
+        const fh = 15 + Math.sin(performance.now() * 0.012) * 3;
+        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(cf.x - 8, cf.y + 3); ctx.lineTo(cf.x, cf.y - fh); ctx.lineTo(cf.x + 8, cf.y + 3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.moveTo(cf.x - 4, cf.y + 3); ctx.lineTo(cf.x, cf.y - fh * 0.6); ctx.lineTo(cf.x + 4, cf.y + 3); ctx.closePath(); ctx.fill();
+      }
+      for (const sp of sparks) {
+        ctx.fillStyle = `rgba(253, 224, 71, ${sp.life})`;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 1.8, 0, Math.PI * 2); ctx.fill();
       }
 
-      // Levers
       if (floorSwitch) {
         ctx.fillStyle = floorSwitch.activated ? '#3dd6a3' : '#e05a47';
         ctx.beginPath(); ctx.arc(floorSwitch.x, floorSwitch.y, floorSwitch.r, 0, Math.PI * 2); ctx.fill();
@@ -878,14 +816,17 @@
         ctx.fillText(blizzardSwitch.activated ? 'CALM' : 'STORM', blizzardSwitch.x, blizzardSwitch.y + 3);
       }
 
-      // Log Cabin with glowing windows & chimney smoke
+      // Cabin with log walls, snow roof, stone chimney, smoke & window light
       const unlocked = (level === 2 || level === 5) ? (carriedCount > 0 || deliveredCount === totalSupplies) : collectedCount === totalSupplies;
-      ctx.fillStyle = '#5c3a21'; ctx.fillRect(shelter.x + 40, shelter.y - 12, 8, 18); // chimney
-      for (const sm of smokePuffs) {
-        ctx.fillStyle = `rgba(220, 235, 245, ${sm.life * 0.4})`;
-        ctx.beginPath(); ctx.arc(sm.x, sm.y, 6, 0, Math.PI * 2); ctx.fill();
+      if (unlocked) {
+        ctx.fillStyle = 'rgba(255, 210, 100, 0.2)';
+        ctx.beginPath(); ctx.ellipse(shelter.x + 12, shelter.y + shelter.h + 10, 26, 12, 0, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.fillStyle = unlocked ? '#9c5a2d' : '#4b5d6b'; ctx.fillRect(shelter.x, shelter.y + 16, shelter.w, shelter.h - 16);
+      ctx.fillStyle = '#475569'; ctx.fillRect(shelter.x + 40, shelter.y - 12, 9, 18);
+      for (const sm of smokePuffs) {
+        ctx.fillStyle = `rgba(220, 235, 245, ${sm.life * 0.4})`; ctx.beginPath(); ctx.arc(sm.x, sm.y, 6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = unlocked ? '#8b4513' : '#4b5d6b'; ctx.fillRect(shelter.x, shelter.y + 16, shelter.w, shelter.h - 16);
       ctx.fillStyle = unlocked ? '#c94a38' : '#364652';
       ctx.beginPath(); ctx.moveTo(shelter.x - 8, shelter.y + 18); ctx.lineTo(shelter.x + shelter.w / 2, shelter.y - 6); ctx.lineTo(shelter.x + shelter.w + 8, shelter.y + 18); ctx.closePath(); ctx.fill();
       ctx.fillStyle = unlocked ? '#ffcf5c' : '#25313a'; ctx.fillRect(shelter.x + shelter.w / 2 - 8, shelter.y + shelter.h - 22, 16, 22);
@@ -893,7 +834,7 @@
       ctx.font = 'bold 12px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = unlocked ? '#1b6b3a' : '#334155';
       ctx.fillText(unlocked ? 'CABIN OPEN!' : 'CABIN', shelter.x + shelter.w / 2, shelter.y - 16);
 
-      // Irregular grey rocks & snowy pine trees
+      // Irregular rocks with cracks, snow caps & icicles
       for (const o of obstacles) {
         ctx.fillStyle = '#64748b';
         ctx.beginPath(); ctx.moveTo(o.x + 4, o.y + o.h); ctx.lineTo(o.x, o.y + o.h * 0.4); ctx.lineTo(o.x + o.w * 0.3, o.y); ctx.lineTo(o.x + o.w * 0.75, o.y + 4); ctx.lineTo(o.x + o.w, o.y + o.h * 0.45); ctx.lineTo(o.x + o.w - 4, o.y + o.h); ctx.closePath(); ctx.fill();
@@ -901,18 +842,20 @@
         ctx.beginPath(); ctx.moveTo(o.x + o.w * 0.12, o.y + o.h * 0.32); ctx.lineTo(o.x + o.w * 0.3, o.y); ctx.lineTo(o.x + o.w * 0.75, o.y + 4); ctx.lineTo(o.x + o.w * 0.85, o.y + o.h * 0.28); ctx.closePath(); ctx.fill();
         ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(o.x + o.w * 0.4, o.y + o.h * 0.4); ctx.lineTo(o.x + o.w * 0.55, o.y + o.h * 0.75); ctx.stroke();
       }
+      // 5-layer snowy pines
       for (const tr of trees) {
-        ctx.fillStyle = '#1e4635';
-        ctx.beginPath(); ctx.moveTo(tr.x, tr.y - tr.r - 12); ctx.lineTo(tr.x - tr.r, tr.y + tr.r * 0.7); ctx.lineTo(tr.x + tr.r, tr.y + tr.r * 0.7); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#f0f8ff';
-        ctx.beginPath(); ctx.moveTo(tr.x, tr.y - tr.r - 12); ctx.lineTo(tr.x - tr.r * 0.5, tr.y - 2); ctx.lineTo(tr.x + tr.r * 0.5, tr.y - 2); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#5c3a21'; ctx.fillRect(tr.x - 4, tr.y + 4, 8, 12);
+        for (let l = 0; l < 5; l++) {
+          const ly = tr.y + 4 - l * 7, lw = tr.r * (1 - l * 0.14);
+          ctx.fillStyle = '#1e4635'; ctx.beginPath(); ctx.moveTo(tr.x, ly - 12); ctx.lineTo(tr.x - lw, ly); ctx.lineTo(tr.x + lw, ly); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#f0f8ff'; ctx.beginPath(); ctx.moveTo(tr.x, ly - 12); ctx.lineTo(tr.x - lw * 0.5, ly - 4); ctx.lineTo(tr.x + lw * 0.5, ly - 4); ctx.closePath(); ctx.fill();
+        }
       }
       if (iceWall && iceWall.active) {
         ctx.fillStyle = 'rgba(56, 189, 248, 0.85)'; ctx.fillRect(iceWall.x, iceWall.y, iceWall.w, iceWall.h);
         ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2; ctx.strokeRect(iceWall.x, iceWall.y, iceWall.w, iceWall.h);
       }
 
-      // Supplies & Golden Compass
       const t = performance.now() * 0.004;
       for (const item of supplies) {
         if (item.collected) continue;
@@ -933,21 +876,19 @@
         ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(compass.x, compass.y, compass.r, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2; ctx.stroke();
       }
-
-      // Grey Wolves with Yellow Eyes
       for (const w of wolves) {
         ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(w.x - 4, w.y - 3, 2.5, 0, Math.PI * 2); ctx.arc(w.x + 4, w.y - 3, 2.5, 0, Math.PI * 2); ctx.fill();
       }
 
       if (wolfInvulnTimer <= 0 || Math.floor(wolfInvulnTimer * 10) % 2 === 0) {
-        drawExplorer(player.x, player.y, player.facing, player.walkPhase, player.warmth < 35, 1);
+        drawExplorer(player.x, player.y, player.facingX, player.walkPhase, player.warmth < 35, 1);
       }
       for (const p of particles) {
         ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
       }
-      for (const f of snowflakes) { ctx.fillStyle = `rgba(255,255,255,${f.opacity})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); }
+      for (const layer of snowLayers) for (const f of layer) { ctx.fillStyle = `rgba(255,255,255,${f.op})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); }
 
       if (blizzardActive && gameState === 'playing') {
         const fog = ctx.createRadialGradient(player.x, player.y, 75, player.x, player.y, 260);
