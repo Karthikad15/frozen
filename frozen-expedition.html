@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frozen Expedition</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: #07131f;
+      color: #e6f4ff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    #game-container {
+      position: relative;
+      width: 800px;
+      height: 600px;
+      border: 3px solid #4fa3d1;
+      border-radius: 8px;
+      box-shadow: 0 0 32px rgba(79, 163, 209, 0.35);
+      overflow: hidden;
+      background: #0b1d2e;
+    }
+    canvas {
+      display: block;
+      width: 800px;
+      height: 600px;
+    }
+    .controls-hint {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #8ab4d0;
+      letter-spacing: 0.3px;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+  </div>
+  <div class="controls-hint">
+    Move: <strong>WASD</strong> or <strong>Arrow Keys</strong> &nbsp;|&nbsp; Restart: <strong>R</strong> or <strong>Space</strong>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const WIDTH = 800;
+    const HEIGHT = 600;
+
+    // Game states: 'start', 'playing', 'won', 'gameover'
+    let gameState = 'start';
+    let lastTime = 0;
+
+    // Input tracking
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (gameState === 'start' && (e.code === 'Space' || e.code === 'Enter')) {
+        startGame();
+      } else if ((gameState === 'won' || gameState === 'gameover') && (e.code === 'KeyR' || e.code === 'Space')) {
+        startGame();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    // Snowflakes for arctic atmosphere
+    const snowflakes = Array.from({ length: 120 }, () => ({
+      x: Math.random() * WIDTH,
+      y: Math.random() * HEIGHT,
+      r: Math.random() * 2.5 + 1,
+      speedY: Math.random() * 45 + 25,
+      speedX: Math.random() * 30 - 15,
+      opacity: Math.random() * 0.6 + 0.3
+    }));
+
+    // Distant mountain peaks
+    const mountains = [
+      { x: 0, w: 220, h: 110, color: '#1b354d' },
+      { x: 150, w: 260, h: 145, color: '#22425e' },
+      { x: 350, w: 240, h: 120, color: '#1a334a' },
+      { x: 520, w: 280, h: 155, color: '#244766' },
+      { x: 690, w: 180, h: 105, color: '#1b354d' }
+    ];
+
+    // Game entities
+    let player;
+    let supplies = [];
+    let obstacles = [];
+    let icePatches = [];
+    let shelter;
+    let elapsedTime = 0;
+    let collectedCount = 0;
+    const TOTAL_SUPPLIES = 5;
+
+    function initLevel() {
+      elapsedTime = 0;
+      collectedCount = 0;
+
+      player = {
+        x: 65,
+        y: 520,
+        radius: 14,
+        speed: 175,
+        vx: 0,
+        vy: 0,
+        warmth: 100,
+        maxWarmth: 100,
+        facing: 1
+      };
+
+      shelter = {
+        x: 715,
+        y: 115,
+        w: 58,
+        h: 52
+      };
+
+      // Supply crates scattered across the arctic tundra
+      const supplyPositions = [
+        { x: 145, y: 210, label: 'Food' },
+        { x: 320, y: 470, label: 'Fuel' },
+        { x: 430, y: 175, label: 'Medkit' },
+        { x: 560, y: 380, label: 'Rations' },
+        { x: 695, y: 500, label: 'Batteries' }
+      ];
+      supplies = supplyPositions.map((pos) => ({
+        x: pos.x,
+        y: pos.y,
+        r: 13,
+        label: pos.label,
+        collected: false,
+        bobOffset: Math.random() * Math.PI * 2
+      }));
+
+      // Rocks & frozen pine trees (solid obstacles)
+      obstacles = [
+        { x: 210, y: 330, r: 26, type: 'rock' },
+        { x: 380, y: 295, r: 30, type: 'tree' },
+        { x: 270, y: 165, r: 22, type: 'tree' },
+        { x: 515, y: 250, r: 28, type: 'rock' },
+        { x: 620, y: 205, r: 22, type: 'tree' },
+        { x: 465, y: 475, r: 25, type: 'rock' },
+        { x: 145, y: 405, r: 20, type: 'tree' }
+      ];
+
+      // Slippery ice patches
+      icePatches = [
+        { x: 260, y: 260, rx: 52, ry: 30 },
+        { x: 460, y: 365, rx: 58, ry: 34 },
+        { x: 615, y: 430, rx: 48, ry: 28 }
+      ];
+    }
+
+    function startGame() {
+      initLevel();
+      gameState = 'playing';
+    }
+
+    function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
+      const closestX = Math.max(rx, Math.min(cx, rx + rw));
+      const closestY = Math.max(ry, Math.min(cy, ry + rh));
+      const dx = cx - closestX;
+      const dy = cy - closestY;
+      return dx * dx + dy * dy < cr * cr;
+    }
+
+    function update(dt) {
+      // Always animate snow
+      for (const flake of snowflakes) {
+        flake.y += flake.speedY * dt;
+        flake.x += (flake.speedX + Math.sin(flake.y * 0.02) * 12) * dt;
+        if (flake.y > HEIGHT) {
+          flake.y = -5;
+          flake.x = Math.random() * WIDTH;
+        }
+        if (flake.x > WIDTH) flake.x = 0;
+        if (flake.x < 0) flake.x = WIDTH;
+      }
+
+      if (gameState !== 'playing') return;
+
+      elapsedTime += dt;
+
+      // Drain warmth slowly in the arctic cold
+      player.warmth -= 3.2 * dt;
+      if (player.warmth <= 0) {
+        player.warmth = 0;
+        gameState = 'gameover';
+        return;
+      }
+
+      // Movement input
+      let moveX = 0;
+      let moveY = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) moveY -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) moveY += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+
+      if (moveX !== 0 && moveY !== 0) {
+        const inv = 1 / Math.SQRT2;
+        moveX *= inv;
+        moveY *= inv;
+      }
+      if (moveX !== 0) player.facing = moveX > 0 ? 1 : -1;
+
+      // Check if on slippery ice
+      let onIce = false;
+      for (const ice of icePatches) {
+        const nx = (player.x - ice.x) / ice.rx;
+        const ny = (player.y - ice.y) / ice.ry;
+        if (nx * nx + ny * ny <= 1) {
+          onIce = true;
+          break;
+        }
+      }
+
+      const targetVx = moveX * player.speed * (onIce ? 1.25 : 1);
+      const targetVy = moveY * player.speed * (onIce ? 1.25 : 1);
+      const accel = onIce ? 3.5 : 16;
+
+      player.vx += (targetVx - player.vx) * Math.min(1, accel * dt);
+      player.vy += (targetVy - player.vy) * Math.min(1, accel * dt);
+
+      player.x += player.vx * dt;
+      player.y += player.vy * dt;
+
+      // Keep player within snowy ground bounds (below horizon y=95)
+      player.x = Math.max(player.radius + 6, Math.min(WIDTH - player.radius - 6, player.x));
+      player.y = Math.max(95 + player.radius, Math.min(HEIGHT - player.radius - 6, player.y));
+
+      // Collide with obstacles
+      for (const obs of obstacles) {
+        const dx = player.x - obs.x;
+        const dy = player.y - obs.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = player.radius + obs.r;
+        if (dist < minDist && dist > 0) {
+          const overlap = minDist - dist;
+          player.x += (dx / dist) * overlap;
+          player.y += (dy / dist) * overlap;
+        }
+      }
+
+      // Collect supplies
+      for (const item of supplies) {
+        if (item.collected) continue;
+        const dist = Math.hypot(player.x - item.x, player.y - item.y);
+        if (dist < player.radius + item.r) {
+          item.collected = true;
+          collectedCount++;
+          player.warmth = Math.min(player.maxWarmth, player.warmth + 18);
+        }
+      }
+
+      // Check shelter reached (requires all supplies)
+      if (
+        collectedCount === TOTAL_SUPPLIES &&
+        circleRectCollide(player.x, player.y, player.radius, shelter.x, shelter.y, shelter.w, shelter.h)
+      ) {
+        gameState = 'won';
+      }
+    }
+
+    function drawBackground() {
+      // Arctic sky gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 130);
+      skyGrad.addColorStop(0, '#091b2c');
+      skyGrad.addColorStop(1, '#1e4263');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WIDTH, 130);
+
+      // Subtle aurora glow
+      const auroraGrad = ctx.createLinearGradient(120, 10, 650, 90);
+      auroraGrad.addColorStop(0, 'rgba(62, 224, 180, 0)');
+      auroraGrad.addColorStop(0.5, 'rgba(62, 224, 180, 0.14)');
+      auroraGrad.addColorStop(1, 'rgba(100, 180, 255, 0)');
+      ctx.fillStyle = auroraGrad;
+      ctx.fillRect(0, 0, WIDTH, 110);
+
+      // Mountains
+      for (const m of mountains) {
+        ctx.fillStyle = m.color;
+        ctx.beginPath();
+        ctx.moveTo(m.x, 120);
+        ctx.lineTo(m.x + m.w * 0.5, 120 - m.h);
+        ctx.lineTo(m.x + m.w, 120);
+        ctx.closePath();
+        ctx.fill();
+
+        // Snow cap
+        ctx.fillStyle = '#d7ecfa';
+        ctx.beginPath();
+        ctx.moveTo(m.x + m.w * 0.5, 120 - m.h);
+        ctx.lineTo(m.x + m.w * 0.36, 120 - m.h * 0.65);
+        ctx.lineTo(m.x + m.w * 0.5, 120 - m.h * 0.72);
+        ctx.lineTo(m.x + m.w * 0.64, 120 - m.h * 0.65);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Snowy tundra ground
+      const snowGrad = ctx.createLinearGradient(0, 100, 0, HEIGHT);
+      snowGrad.addColorStop(0, '#cfe6f5');
+      snowGrad.addColorStop(1, '#e8f4fc');
+      ctx.fillStyle = snowGrad;
+      ctx.fillRect(0, 100, WIDTH, HEIGHT - 100);
+
+      // Soft snowdrift curves
+      ctx.fillStyle = 'rgba(180, 214, 238, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(190, 270, 140, 28, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(580, 460, 170, 32, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawIcePatches() {
+      for (const ice of icePatches) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(135, 206, 250, 0.48)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(ice.x, ice.y, ice.rx, ice.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawShelter() {
+      const unlocked = collectedCount === TOTAL_SUPPLIES;
+      const { x, y, w, h } = shelter;
+
+      // Cabin base
+      ctx.fillStyle = '#6b442a';
+      ctx.fillRect(x, y + 16, w, h - 16);
+
+      // Roof
+      ctx.fillStyle = '#8b3a2b';
+      ctx.beginPath();
+      ctx.moveTo(x - 8, y + 18);
+      ctx.lineTo(x + w / 2, y - 6);
+      ctx.lineTo(x + w + 8, y + 18);
+      ctx.closePath();
+      ctx.fill();
+
+      // Snow on roof
+      ctx.strokeStyle = '#f0f8ff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x - 6, y + 17);
+      ctx.lineTo(x + w / 2, y - 5);
+      ctx.lineTo(x + w + 6, y + 17);
+      ctx.stroke();
+
+      // Door
+      ctx.fillStyle = unlocked ? '#ffcf5c' : '#3d2516';
+      ctx.fillRect(x + w / 2 - 8, y + h - 22, 16, 22);
+
+      // Label
+      ctx.font = 'bold 12px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = unlocked ? '#1b6b3a' : '#4a6073';
+      ctx.fillText(unlocked ? 'SHELTER OPEN!' : 'SHELTER (LOCKED)', x + w / 2, y - 14);
+    }
+
+    function drawObstacles() {
+      for (const obs of obstacles) {
+        if (obs.type === 'rock') {
+          ctx.fillStyle = '#64798a';
+          ctx.beginPath();
+          ctx.arc(obs.x, obs.y, obs.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#dcebf7';
+          ctx.beginPath();
+          ctx.arc(obs.x - 4, obs.y - 6, obs.r * 0.6, Math.PI, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Snow-covered pine tree
+          ctx.fillStyle = '#244d3c';
+          ctx.beginPath();
+          ctx.moveTo(obs.x, obs.y - obs.r - 10);
+          ctx.lineTo(obs.x - obs.r, obs.y + obs.r * 0.7);
+          ctx.lineTo(obs.x + obs.r, obs.y + obs.r * 0.7);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#eaf5fc';
+          ctx.beginPath();
+          ctx.moveTo(obs.x, obs.y - obs.r - 10);
+          ctx.lineTo(obs.x - obs.r * 0.55, obs.y - obs.r * 0.1);
+          ctx.lineTo(obs.x + obs.r * 0.55, obs.y - obs.r * 0.1);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawSupplies() {
+      const time = performance.now() * 0.004;
+      for (const item of supplies) {
+        if (item.collected) continue;
+        const bob = Math.sin(time + item.bobOffset) * 3;
+        const ix = item.x;
+        const iy = item.y + bob;
+
+        // Glow
+        ctx.fillStyle = 'rgba(255, 196, 61, 0.28)';
+        ctx.beginPath();
+        ctx.arc(ix, iy, item.r + 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crate
+        ctx.fillStyle = '#d97724';
+        ctx.fillRect(ix - 11, iy - 11, 22, 22);
+        ctx.strokeStyle = '#ffcf70';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(ix - 11, iy - 11, 22, 22);
+
+        // Cross mark
+        ctx.fillStyle = '#fff5e0';
+        ctx.fillRect(ix - 2, iy - 7, 4, 14);
+        ctx.fillRect(ix - 7, iy - 2, 14, 4);
+      }
+    }
+
+    function drawPlayer() {
+      const { x, y, radius, facing } = player;
+
+      // Shadow
+      ctx.fillStyle = 'rgba(20, 45, 70, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(x, y + radius - 2, radius * 0.9, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Parka body
+      ctx.fillStyle = '#e04f3e';
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hood trim
+      ctx.strokeStyle = '#fff6e8';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Eyes
+      ctx.fillStyle = '#1b2836';
+      const eyeOffsetX = facing * 4;
+      ctx.beginPath();
+      ctx.arc(x + eyeOffsetX - 3, y - 3, 2, 0, Math.PI * 2);
+      ctx.arc(x + eyeOffsetX + 3, y - 3, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawSnow() {
+      for (const flake of snowflakes) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
+        ctx.beginPath();
+        ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawHUD() {
+      ctx.fillStyle = 'rgba(9, 25, 42, 0.78)';
+      ctx.fillRect(12, 12, 310, 56);
+      ctx.strokeStyle = '#4fa3d1';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(12, 12, 310, 56);
+
+      ctx.fillStyle = '#e6f4ff';
+      ctx.font = 'bold 14px Segoe UI, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`Supplies: ${collectedCount} / ${TOTAL_SUPPLIES}`, 24, 34);
+
+      // Warmth bar
+      ctx.fillText('Warmth:', 24, 56);
+      ctx.fillStyle = '#1f3b54';
+      ctx.fillRect(92, 45, 140, 12);
+
+      const warmthPct = Math.max(0, player.warmth / player.maxWarmth);
+      ctx.fillStyle = warmthPct > 0.35 ? '#3dd6a3' : '#ff5e4d';
+      ctx.fillRect(92, 45, 140 * warmthPct, 12);
+
+      // Timer
+      ctx.fillStyle = '#b6d8f0';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${elapsedTime.toFixed(1)}s`, 310, 34);
+    }
+
+    function drawOverlay(title, subtitle, actionText, accentColor) {
+      ctx.fillStyle = 'rgba(7, 19, 31, 0.72)';
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      ctx.fillStyle = '#0e2438';
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 3;
+      ctx.fillRect(170, 185, 460, 230);
+      ctx.strokeRect(170, 185, 460, 230);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = accentColor;
+      ctx.font = 'bold 34px Segoe UI, sans-serif';
+      ctx.fillText(title, WIDTH / 2, 245);
+
+      ctx.fillStyle = '#d7ecfa';
+      ctx.font = '16px Segoe UI, sans-serif';
+      ctx.fillText(subtitle, WIDTH / 2, 295);
+
+      ctx.fillStyle = '#ffd166';
+      ctx.font = 'bold 16px Segoe UI, sans-serif';
+      ctx.fillText(actionText, WIDTH / 2, 360);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, WIDTH, HEIGHT);
+      drawBackground();
+      drawIcePatches();
+      drawShelter();
+      drawObstacles();
+      drawSupplies();
+      drawPlayer();
+      drawSnow();
+      drawHUD();
+
+      if (gameState === 'start') {
+        drawOverlay(
+          'FROZEN EXPEDITION',
+          'Collect all 5 supply crates and reach the shelter before freezing!',
+          'Press SPACE or ENTER to Start',
+          '#5cc8ff'
+        );
+      } else if (gameState === 'won') {
+        drawOverlay(
+          'SHELTER REACHED!',
+          `You survived the expedition in ${elapsedTime.toFixed(1)} seconds.`,
+          'Press R or SPACE to Play Again',
+          '#3dd6a3'
+        );
+      } else if (gameState === 'gameover') {
+        drawOverlay(
+          'FROZEN IN THE TUNDRA',
+          'Your warmth ran out before reaching the shelter.',
+          'Press R or SPACE to Try Again',
+          '#ff5e4d'
+        );
+      }
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+
+      update(dt);
+      draw();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    initLevel();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
