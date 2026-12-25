@@ -138,11 +138,13 @@
     let shelter;
     let elapsedTime = 0;
     let collectedCount = 0;
+    let shelterWarningTimer = 0;
     const TOTAL_SUPPLIES = 3;
 
     function initLevel() {
       elapsedTime = 0;
       collectedCount = 0;
+      shelterWarningTimer = 0;
 
       player = {
         x: 65,
@@ -318,12 +320,17 @@
         }
       }
 
-      // Check shelter reached (requires all supplies)
-      if (
-        collectedCount === TOTAL_SUPPLIES &&
-        circleRectCollide(player.x, player.y, player.radius, shelter.x, shelter.y, shelter.w, shelter.h)
-      ) {
-        gameState = 'win';
+      if (shelterWarningTimer > 0) {
+        shelterWarningTimer = Math.max(0, shelterWarningTimer - dt);
+      }
+
+      // Check shelter collision
+      if (circleRectCollide(player.x, player.y, player.radius, shelter.x, shelter.y, shelter.w, shelter.h)) {
+        if (collectedCount === TOTAL_SUPPLIES) {
+          gameState = 'win';
+        } else {
+          shelterWarningTimer = 1.8;
+        }
       }
     }
 
@@ -399,12 +406,20 @@
       const unlocked = collectedCount === TOTAL_SUPPLIES;
       const { x, y, w, h } = shelter;
 
-      // Cabin base
-      ctx.fillStyle = '#6b442a';
+      // Warm glow when unlocked
+      if (unlocked) {
+        ctx.fillStyle = 'rgba(255, 207, 92, 0.25)';
+        ctx.beginPath();
+        ctx.arc(x + w / 2, y + h / 2, 48, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Cabin base (changes color when unlocked)
+      ctx.fillStyle = unlocked ? '#9c5a2d' : '#4b5d6b';
       ctx.fillRect(x, y + 16, w, h - 16);
 
-      // Roof
-      ctx.fillStyle = '#8b3a2b';
+      // Roof (changes color when unlocked)
+      ctx.fillStyle = unlocked ? '#c94a38' : '#364652';
       ctx.beginPath();
       ctx.moveTo(x - 8, y + 18);
       ctx.lineTo(x + w / 2, y - 6);
@@ -422,7 +437,7 @@
       ctx.stroke();
 
       // Door
-      ctx.fillStyle = unlocked ? '#ffcf5c' : '#3d2516';
+      ctx.fillStyle = unlocked ? '#ffcf5c' : '#25313a';
       ctx.fillRect(x + w / 2 - 8, y + h - 22, 16, 22);
 
       // Label
@@ -652,6 +667,18 @@
       drawPlayer();
       drawSnow();
       drawHUD();
+
+      if (gameState === 'playing' && shelterWarningTimer > 0) {
+        ctx.fillStyle = 'rgba(9, 25, 42, 0.85)';
+        ctx.fillRect(WIDTH / 2 - 125, 18, 250, 36);
+        ctx.strokeStyle = '#ffcf5c';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(WIDTH / 2 - 125, 18, 250, 36);
+        ctx.fillStyle = '#ffcf5c';
+        ctx.font = 'bold 16px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('collect all supplies', WIDTH / 2, 42);
+      }
 
       if (gameState === 'start') {
         startBtn.classList.remove('hidden');
