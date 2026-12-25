@@ -136,13 +136,17 @@
     let obstacles = [];
     let icePatches = [];
     let shelter;
-    let elapsedTime = 0;
+    let level = 1;
+    let score = 0;
+    let timeLeft = 120;
     let collectedCount = 0;
     let shelterWarningTimer = 0;
     const TOTAL_SUPPLIES = 3;
 
     function initLevel() {
-      elapsedTime = 0;
+      level = 1;
+      score = 0;
+      timeLeft = 120;
       collectedCount = 0;
       shelterWarningTimer = 0;
 
@@ -230,7 +234,13 @@
 
       if (gameState !== 'playing') return;
 
-      elapsedTime += dt;
+      // 120-second countdown timer
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        gameState = 'lose';
+        return;
+      }
 
       // Drain warmth by 1 point every second while playing
       player.warmth -= 1 * dt;
@@ -316,6 +326,7 @@
         if (dist < player.radius + item.r) {
           item.collected = true;
           collectedCount++;
+          score += 100;
           player.warmth = Math.min(player.maxWarmth, player.warmth + 18);
         }
       }
@@ -327,6 +338,7 @@
       // Check shelter collision
       if (circleRectCollide(player.x, player.y, player.radius, shelter.x, shelter.y, shelter.w, shelter.h)) {
         if (collectedCount === TOTAL_SUPPLIES) {
+          score += Math.ceil(timeLeft) * 5;
           gameState = 'win';
         } else {
           shelterWarningTimer = 1.8;
@@ -607,21 +619,28 @@
     }
 
     function drawHUD() {
-      ctx.fillStyle = 'rgba(9, 25, 42, 0.78)';
-      ctx.fillRect(12, 12, 310, 56);
+      // Top HUD bar (kept within y=0..48 so it never covers supplies or the shelter)
+      ctx.fillStyle = 'rgba(9, 25, 42, 0.88)';
+      ctx.fillRect(0, 0, WIDTH, 48);
       ctx.strokeStyle = '#4fa3d1';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(12, 12, 310, 56);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 48);
+      ctx.lineTo(WIDTH, 48);
+      ctx.stroke();
 
-      ctx.fillStyle = '#e6f4ff';
       ctx.font = 'bold 14px Segoe UI, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(`Supplies: ${collectedCount} / ${TOTAL_SUPPLIES}`, 24, 34);
+
+      // Level
+      ctx.fillStyle = '#5cc8ff';
+      ctx.fillText(`Level: ${level}`, 16, 29);
 
       // Warmth bar
-      ctx.fillText('Warmth:', 24, 56);
+      ctx.fillStyle = '#e6f4ff';
+      ctx.fillText('Warmth:', 105, 29);
       ctx.fillStyle = '#1f3b54';
-      ctx.fillRect(92, 45, 140, 12);
+      ctx.fillRect(172, 17, 110, 14);
 
       const warmthPct = Math.max(0, player.warmth / player.maxWarmth);
       if (warmthPct > 0.6) {
@@ -631,12 +650,22 @@
       } else {
         ctx.fillStyle = '#ff5e4d'; // red
       }
-      ctx.fillRect(92, 45, 140 * warmthPct, 12);
+      ctx.fillRect(172, 17, 110 * warmthPct, 14);
+      ctx.fillStyle = '#e6f4ff';
+      ctx.fillText(`${Math.ceil(player.warmth)}`, 290, 29);
 
-      // Timer
-      ctx.fillStyle = '#b6d8f0';
+      // Supplies collected
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText(`Supplies: ${collectedCount} / ${TOTAL_SUPPLIES}`, 355, 29);
+
+      // Score
+      ctx.fillStyle = '#e6f4ff';
+      ctx.fillText(`Score: ${score}`, 510, 29);
+
+      // 120s Countdown Timer
       ctx.textAlign = 'right';
-      ctx.fillText(`${elapsedTime.toFixed(1)}s`, 310, 34);
+      ctx.fillStyle = timeLeft <= 20 ? '#ff5e4d' : '#b6d8f0';
+      ctx.fillText(`Time: ${Math.ceil(timeLeft)}s`, WIDTH - 16, 29);
     }
 
     function drawOverlay(title, subtitle, actionText, accentColor) {
@@ -713,14 +742,17 @@
       } else if (gameState === 'win') {
         drawOverlay(
           'SHELTER REACHED!',
-          `You survived the expedition in ${elapsedTime.toFixed(1)} seconds.`,
+          `Score: ${score}  |  Time Remaining: ${Math.ceil(timeLeft)}s`,
           'Press R or SPACE to Play Again',
           '#3dd6a3'
         );
       } else if (gameState === 'lose') {
+        const loseMsg = timeLeft <= 0
+          ? 'Time ran out before reaching the shelter.'
+          : 'Your warmth ran out before reaching the shelter.';
         drawOverlay(
           'FROZEN IN THE TUNDRA',
-          'Your warmth ran out before reaching the shelter.',
+          loseMsg,
           'Press R or SPACE to Try Again',
           '#ff5e4d'
         );
