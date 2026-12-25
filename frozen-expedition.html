@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Frozen Expedition</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #07131f;
+      background: #06111c;
       color: #e6f4ff;
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       display: flex;
@@ -16,18 +16,19 @@
       justify-content: center;
       min-height: 100vh;
       overflow: hidden;
+      user-select: none;
     }
     #game-container {
       position: relative;
-      width: 800px;
-      height: 600px;
+      width: min(96vw, calc(84vh * 800 / 600));
+      aspect-ratio: 800 / 600;
       border: 3px solid #4fa3d1;
-      border-radius: 8px;
-      box-shadow: 0 0 32px rgba(79, 163, 209, 0.35);
+      border-radius: 10px;
+      box-shadow: 0 0 36px rgba(79, 163, 209, 0.38);
       overflow: hidden;
       background: #0b1d2e;
     }
-    canvas { display: block; width: 800px; height: 600px; }
+    canvas { display: block; width: 100%; height: 100%; }
     .ui-overlay {
       position: absolute;
       inset: 0;
@@ -40,14 +41,15 @@
     .ui-overlay.active { pointer-events: auto; }
     .hidden { display: none !important; }
     .btn {
-      padding: 10px 26px;
-      font-size: 16px;
+      padding: 10px 24px;
+      font-size: clamp(12px, 1.8vw, 16px);
       font-weight: 700;
       border: none;
       border-radius: 6px;
       cursor: pointer;
       transition: transform 0.12s ease, background 0.12s ease;
-      margin: 6px;
+      margin: 5px;
+      pointer-events: auto;
     }
     .btn:hover:not(:disabled) { transform: translateY(-1px); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -63,29 +65,54 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      margin-top: 130px;
+      margin-top: 16%;
     }
     .level-grid {
       display: grid;
       grid-template-columns: repeat(3, auto);
-      gap: 10px;
-      margin-top: 90px;
-      margin-bottom: 14px;
+      gap: 8px;
+      margin-top: 14%;
+      margin-bottom: 10px;
     }
     .end-buttons {
       display: flex;
-      gap: 10px;
-      margin-top: 145px;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 24%;
     }
+    /* On-screen touch D-pad */
+    #touch-controls {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      display: grid;
+      grid-template-columns: 40px 40px 40px;
+      grid-template-rows: 40px 40px;
+      gap: 4px;
+      opacity: 0.72;
+      pointer-events: auto;
+    }
+    .t-btn {
+      background: rgba(14, 36, 56, 0.85);
+      color: #e6f4ff;
+      border: 1.5px solid #5cc8ff;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .t-btn:active { background: #5cc8ff; color: #07131f; }
     .bottom-controls {
       display: flex;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
-      margin-top: 10px;
+      margin-top: 8px;
     }
     .controls-hint {
-      margin-top: 8px;
-      font-size: 13px;
+      margin-top: 6px;
+      font-size: 12px;
       color: #8ab4d0;
     }
   </style>
@@ -94,7 +121,7 @@
   <div id="game-container">
     <canvas id="gameCanvas" width="800" height="600"></canvas>
 
-    <!-- Front Page Menu -->
+    <!-- Front Page -->
     <div id="menu-ui" class="ui-overlay active">
       <div class="menu-buttons">
         <button id="start-game-btn" class="btn btn-primary">Start Game</button>
@@ -111,10 +138,19 @@
 
     <!-- How to Play -->
     <div id="howto-ui" class="ui-overlay hidden">
-      <button id="howto-back-btn" class="btn btn-secondary" style="margin-top: 290px;">Back</button>
+      <button id="howto-back-btn" class="btn btn-secondary" style="margin-top: 46%;">Back</button>
     </div>
 
-    <!-- Win / Lose Buttons -->
+    <!-- Pause Overlay -->
+    <div id="pause-ui" class="ui-overlay hidden">
+      <div class="end-buttons" style="margin-top: 14%;">
+        <button id="resume-btn" class="btn btn-green">Resume (P)</button>
+        <button id="pause-restart-btn" class="btn btn-gold">Restart</button>
+        <button id="pause-menu-btn" class="btn btn-secondary">Menu</button>
+      </div>
+    </div>
+
+    <!-- Win / Lose Overlay -->
     <div id="end-ui" class="ui-overlay hidden">
       <div class="end-buttons">
         <button id="next-level-btn" class="btn btn-green hidden">Next Level</button>
@@ -122,14 +158,25 @@
         <button id="menu-btn" class="btn btn-secondary">Menu</button>
       </div>
     </div>
+
+    <!-- Touch D-Pad -->
+    <div id="touch-controls" class="hidden">
+      <div></div>
+      <button class="t-btn" data-key="ArrowUp">▲</button>
+      <div></div>
+      <button class="t-btn" data-key="ArrowLeft">◀</button>
+      <button class="t-btn" data-key="ArrowDown">▼</button>
+      <button class="t-btn" data-key="ArrowRight">▶</button>
+    </div>
   </div>
 
   <div class="bottom-controls">
-    <button id="restart-btn" class="btn btn-gold" style="padding: 7px 18px; font-size: 14px; margin: 0;">Restart (R)</button>
-    <button id="mute-btn" class="btn btn-secondary" style="padding: 7px 18px; font-size: 14px; margin: 0;">Sound: ON (M)</button>
+    <button id="restart-btn" class="btn btn-gold" style="padding: 6px 16px; font-size: 13px; margin: 0;">Restart (R)</button>
+    <button id="pause-btn" class="btn btn-secondary" style="padding: 6px 16px; font-size: 13px; margin: 0;">Pause (P)</button>
+    <button id="mute-btn" class="btn btn-secondary" style="padding: 6px 16px; font-size: 13px; margin: 0;">Sound: ON (M)</button>
   </div>
   <div class="controls-hint">
-    Move: <strong>WASD</strong> or <strong>Arrow Keys</strong> &nbsp;|&nbsp; Restart: <strong>R</strong> &nbsp;|&nbsp; Mute: <strong>M</strong>
+    Move: <strong>WASD / Arrows</strong> &nbsp;|&nbsp; Restart: <strong>R</strong> &nbsp;|&nbsp; Pause: <strong>P</strong> &nbsp;|&nbsp; Mute: <strong>M</strong>
   </div>
 
   <script>
@@ -142,25 +189,47 @@
     const menuUI = document.getElementById('menu-ui');
     const levelUI = document.getElementById('level-ui');
     const howtoUI = document.getElementById('howto-ui');
+    const pauseUI = document.getElementById('pause-ui');
     const endUI = document.getElementById('end-ui');
+    const touchControls = document.getElementById('touch-controls');
     const levelGrid = document.getElementById('level-grid');
     const nextLevelBtn = document.getElementById('next-level-btn');
     const playAgainBtn = document.getElementById('play-again-btn');
     const restartBtn = document.getElementById('restart-btn');
+    const pauseBtn = document.getElementById('pause-btn');
     const muteBtn = document.getElementById('mute-btn');
 
     // Web Audio API
     let audioCtx = null;
     let isMuted = false;
+    let windGain = null;
+    let stepTimer = 0;
 
     function initAudio() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) audioCtx = new AC();
+        if (AC) {
+          audioCtx = new AC();
+          // Subtle ambient wind noise
+          const bufferSize = audioCtx.sampleRate * 2;
+          const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = buffer;
+          noise.loop = true;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 340;
+          windGain = audioCtx.createGain();
+          windGain.gain.value = isMuted ? 0 : 0.02;
+          noise.connect(filter);
+          filter.connect(windGain);
+          windGain.connect(audioCtx.destination);
+          noise.start();
+        }
       }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
     }
 
     function playTone(freq, duration, type = 'sine', delay = 0, gainVal = 0.12) {
@@ -183,9 +252,14 @@
       if (kind === 'supply') {
         playTone(523.25, 0.1, 'triangle', 0, 0.14);
         playTone(783.99, 0.14, 'triangle', 0.08, 0.14);
+      } else if (kind === 'compass') {
+        playTone(659.25, 0.1, 'sine', 0, 0.16);
+        playTone(987.77, 0.18, 'sine', 0.09, 0.16);
       } else if (kind === 'switch') {
         playTone(330, 0.08, 'square', 0, 0.08);
         playTone(493.88, 0.12, 'square', 0.07, 0.08);
+      } else if (kind === 'step') {
+        playTone(140 + Math.random() * 30, 0.04, 'triangle', 0, 0.04);
       } else if (kind === 'win') {
         playTone(523.25, 0.14, 'triangle', 0, 0.15);
         playTone(659.25, 0.14, 'triangle', 0.12, 0.15);
@@ -199,34 +273,46 @@
     function toggleMute() {
       isMuted = !isMuted;
       muteBtn.textContent = isMuted ? 'Sound: OFF (M)' : 'Sound: ON (M)';
+      if (windGain && audioCtx) windGain.gain.setValueAtTime(isMuted ? 0 : (blizzardActive ? 0.055 : 0.02), audioCtx.currentTime);
     }
 
-    // Game States: 'menu', 'selectLevel', 'howToPlay', 'playing', 'win', 'lose'
+    // Game States
     let gameState = 'menu';
     let unlockedLevel = 1;
+    let levelStars = [0, 0, 0, 0, 0];
     let level = 1;
     let score = 0;
     let totalScore = 0;
     let timeLeft = 120;
     let levelDuration = 120;
     let lastTime = 0;
+    let menuWalkerX = 120;
 
     // Input
     const keys = {};
     window.addEventListener('keydown', (e) => {
       keys[e.code] = true;
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
-        e.preventDefault();
-      }
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       if (e.code === 'KeyM') toggleMute();
-      if (e.code === 'KeyR' && (gameState === 'playing' || gameState === 'win' || gameState === 'lose')) {
+      if (e.code === 'KeyP' && (gameState === 'playing' || gameState === 'paused')) {
+        showUI(gameState === 'playing' ? 'paused' : 'playing');
+      }
+      if (e.code === 'KeyR' && (gameState === 'playing' || gameState === 'win' || gameState === 'lose' || gameState === 'paused')) {
         startLevel(level);
       }
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
+    // Touch D-Pad bindings
+    document.querySelectorAll('.t-btn').forEach((btn) => {
+      const code = btn.dataset.key;
+      btn.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[code] = true; });
+      btn.addEventListener('pointerup', () => { keys[code] = false; });
+      btn.addEventListener('pointerleave', () => { keys[code] = false; });
+    });
+
     // Snowflakes & Mountains
-    const snowflakes = Array.from({ length: 120 }, () => ({
+    const snowflakes = Array.from({ length: 130 }, () => ({
       x: Math.random() * WIDTH,
       y: Math.random() * HEIGHT,
       r: Math.random() * 2.5 + 1,
@@ -236,44 +322,31 @@
     }));
 
     const mountains = [
-      { x: 0, w: 220, h: 110, color: '#1b354d' },
-      { x: 150, w: 260, h: 145, color: '#22425e' },
-      { x: 350, w: 240, h: 120, color: '#1a334a' },
-      { x: 520, w: 280, h: 155, color: '#244766' },
-      { x: 690, w: 180, h: 105, color: '#1b354d' }
+      { x: 0, w: 220, h: 115, color: '#1b354d' },
+      { x: 150, w: 260, h: 150, color: '#22425e' },
+      { x: 350, w: 240, h: 125, color: '#1a334a' },
+      { x: 520, w: 280, h: 160, color: '#244766' },
+      { x: 690, w: 180, h: 110, color: '#1b354d' }
     ];
 
     // Level Entities
-    let player, shelter;
-    let supplies = [];
-    let obstacles = [];
-    let icePatches = [];
-    let crackedIcePatches = [];
-    let waterHoles = [];
-    let wolves = [];
-    let iceWall = null;
-    let floorSwitch = null;
-    let blizzardSwitch = null;
-    let blizzardActive = false;
-    let slipperyLevel = false;
-
-    let collectedCount = 0;
-    let carriedCount = 0;
-    let deliveredCount = 0;
-    let totalSupplies = 3;
-    let maxCarry = 3;
-    let hasMoved = false;
-    let shelterWarningTimer = 0;
-    let wolfInvulnTimer = 0;
-    let winBonusApplied = false;
-    let loseReason = '';
+    let player, shelter, compass;
+    let supplies = [], obstacles = [], icePatches = [], crackedIcePatches = [], waterHoles = [], wolves = [], campfires = [];
+    let footprints = [], breathPuffs = [], particles = [];
+    let iceWall = null, floorSwitch = null, blizzardSwitch = null;
+    let blizzardActive = false, slipperyLevel = false;
+    let collectedCount = 0, carriedCount = 0, deliveredCount = 0, totalSupplies = 3, maxCarry = 3;
+    let hasMoved = false, shelterWarningTimer = 0, wolfInvulnTimer = 0, winBonusApplied = false;
+    let loseReason = '', levelStory = '', storyTimer = 0, earnedStars = 0;
 
     function showUI(state) {
       gameState = state;
       menuUI.classList.toggle('hidden', state !== 'menu');
       levelUI.classList.toggle('hidden', state !== 'selectLevel');
       howtoUI.classList.toggle('hidden', state !== 'howToPlay');
+      pauseUI.classList.toggle('hidden', state !== 'paused');
       endUI.classList.toggle('hidden', state !== 'win' && state !== 'lose');
+      touchControls.classList.toggle('hidden', state !== 'playing');
 
       if (state === 'selectLevel') renderLevelButtons();
       if (state === 'win') {
@@ -291,7 +364,8 @@
       for (let i = 1; i <= 5; i++) {
         const btn = document.createElement('button');
         btn.className = 'btn ' + (i <= unlockedLevel ? 'btn-primary' : 'btn-secondary');
-        btn.textContent = i <= unlockedLevel ? names[i - 1] : `Level ${i} (Locked)`;
+        const stars = levelStars[i - 1] > 0 ? ' ' + '★'.repeat(levelStars[i - 1]) : '';
+        btn.textContent = i <= unlockedLevel ? names[i - 1] + stars : `Level ${i} (Locked)`;
         btn.disabled = i > unlockedLevel;
         btn.onclick = () => { initAudio(); startLevel(i); };
         levelGrid.appendChild(btn);
@@ -304,17 +378,29 @@
     document.getElementById('how-to-play-btn').onclick = () => showUI('howToPlay');
     document.getElementById('level-back-btn').onclick = () => showUI('menu');
     document.getElementById('howto-back-btn').onclick = () => showUI('menu');
+    document.getElementById('resume-btn').onclick = () => showUI('playing');
+    document.getElementById('pause-restart-btn').onclick = () => startLevel(level);
+    document.getElementById('pause-menu-btn').onclick = () => showUI('menu');
     document.getElementById('next-level-btn').onclick = () => { if (level < 5) startLevel(level + 1); };
     document.getElementById('play-again-btn').onclick = () => {
       if (gameState === 'win' && level === 5) { totalScore = 0; showUI('menu'); }
       else startLevel(level);
     };
     document.getElementById('menu-btn').onclick = () => showUI('menu');
-    restartBtn.onclick = () => { if (gameState === 'playing' || gameState === 'win' || gameState === 'lose') startLevel(level); restartBtn.blur(); };
+    restartBtn.onclick = () => { if (['playing', 'win', 'lose', 'paused'].includes(gameState)) startLevel(level); restartBtn.blur(); };
+    pauseBtn.onclick = () => { if (gameState === 'playing' || gameState === 'paused') showUI(gameState === 'playing' ? 'paused' : 'playing'); pauseBtn.blur(); };
     muteBtn.onclick = () => { toggleMute(); muteBtn.blur(); };
 
     function makeSupply(x, y, type) {
       return { x, y, r: 14, type, collected: false, bobOffset: Math.random() * Math.PI * 2 };
+    }
+
+    function spawnParticles(x, y, color, count = 12) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 35 + Math.random() * 75;
+        particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.55, maxLife: 0.55, color, r: 2 + Math.random() * 2.5 });
+      }
     }
 
     function startLevel(targetLevel) {
@@ -322,52 +408,47 @@
       score = 0;
       levelDuration = level === 5 ? 150 : 120;
       timeLeft = levelDuration;
-      collectedCount = 0;
-      carriedCount = 0;
-      deliveredCount = 0;
+      collectedCount = 0; carriedCount = 0; deliveredCount = 0;
       hasMoved = level > 1;
-      shelterWarningTimer = 0;
-      wolfInvulnTimer = 0;
-      winBonusApplied = false;
-      loseReason = '';
+      shelterWarningTimer = 0; wolfInvulnTimer = 0; winBonusApplied = false; loseReason = '';
+      footprints = []; breathPuffs = []; particles = [];
+      storyTimer = 3.2;
 
-      player = { x: 65, y: 520, radius: 14, speed: 175, vx: 0, vy: 0, warmth: 100, maxWarmth: 100, facing: 1 };
+      player = { x: 65, y: 520, radius: 14, speed: 175, vx: 0, vy: 0, warmth: 100, maxWarmth: 100, facing: 1, walkPhase: 0, stepDist: 0, breathTimer: 0 };
       shelter = { x: 715, y: 115, w: 58, h: 52 };
 
-      supplies = [];
-      obstacles = [];
-      icePatches = [];
-      crackedIcePatches = [];
-      waterHoles = [];
-      wolves = [];
-      iceWall = null;
-      floorSwitch = null;
-      blizzardSwitch = null;
-      blizzardActive = false;
-      slipperyLevel = false;
+      supplies = []; obstacles = []; icePatches = []; crackedIcePatches = []; waterHoles = []; wolves = []; campfires = [];
+      iceWall = null; floorSwitch = null; blizzardSwitch = null; blizzardActive = false; slipperyLevel = false;
+
+      const stories = [
+        'A sudden blizzard scattered our supplies. Recover them and reach shelter!',
+        'An ice wall blocks the valley. Use switches to melt it and calm the storm.',
+        'Cross the frozen lake carefully—watch out for thin ice and water holes!',
+        'Hungry wolves prowl the valley. Stay warm and keep moving!',
+        'The final storm rages! Deliver all 6 supplies to complete the expedition.'
+      ];
+      levelStory = stories[level - 1];
 
       if (level === 1) {
-        totalSupplies = 3;
-        maxCarry = 3;
+        totalSupplies = 3; maxCarry = 3;
         supplies = [makeSupply(145, 210, 'food'), makeSupply(420, 390, 'fuel'), makeSupply(565, 155, 'medkit')];
+        compass = { x: 735, y: 525, r: 11, collected: false };
+        campfires = [{ x: 320, y: 190, r: 16 }];
         obstacles = [
-          { x: 165, y: 315, w: 56, h: 44, type: 'iceRock' },
-          { x: 350, y: 270, w: 68, h: 46, type: 'snowPile' },
-          { x: 245, y: 145, w: 58, h: 42, type: 'snowPile' },
-          { x: 495, y: 215, w: 62, h: 48, type: 'iceRock' },
-          { x: 615, y: 195, w: 54, h: 42, type: 'snowPile' },
-          { x: 455, y: 445, w: 64, h: 46, type: 'iceRock' },
-          { x: 120, y: 395, w: 56, h: 42, type: 'snowPile' },
-          { x: 625, y: 320, w: 58, h: 46, type: 'iceRock' }
+          { x: 165, y: 315, w: 56, h: 44, type: 'iceRock' }, { x: 350, y: 270, w: 68, h: 46, type: 'snowPile' },
+          { x: 245, y: 145, w: 58, h: 42, type: 'snowPile' }, { x: 495, y: 215, w: 62, h: 48, type: 'iceRock' },
+          { x: 615, y: 195, w: 54, h: 42, type: 'snowPile' }, { x: 455, y: 445, w: 64, h: 46, type: 'iceRock' },
+          { x: 120, y: 395, w: 56, h: 42, type: 'snowPile' }, { x: 625, y: 320, w: 58, h: 46, type: 'iceRock' }
         ];
         icePatches = [{ x: 260, y: 260, rx: 52, ry: 30 }, { x: 460, y: 365, rx: 58, ry: 34 }];
       } else if (level === 2) {
-        totalSupplies = 6;
-        maxCarry = 3;
+        totalSupplies = 6; maxCarry = 3;
         supplies = [
           makeSupply(120, 155, 'food'), makeSupply(430, 525, 'fuel'), makeSupply(730, 355, 'medkit'),
           makeSupply(75, 365, 'food'), makeSupply(315, 300, 'fuel'), makeSupply(560, 545, 'medkit')
         ];
+        compass = { x: 745, y: 545, r: 11, collected: false };
+        campfires = [{ x: 380, y: 145, r: 16 }];
         obstacles = [
           { x: 135, y: 430, w: 64, h: 48, type: 'iceRock' }, { x: 135, y: 270, w: 60, h: 46, type: 'snowPile' },
           { x: 240, y: 140, w: 58, h: 46, type: 'iceRock' }, { x: 255, y: 350, w: 66, h: 48, type: 'snowPile' },
@@ -382,37 +463,29 @@
         blizzardSwitch = { x: 470, y: 405, r: 18, activated: false };
         blizzardActive = true;
       } else if (level === 3) {
-        totalSupplies = 5;
-        maxCarry = 5;
-        slipperyLevel = true;
+        totalSupplies = 5; maxCarry = 5; slipperyLevel = true;
         supplies = [
           makeSupply(130, 155, 'food'), makeSupply(320, 490, 'fuel'), makeSupply(440, 165, 'medkit'),
           makeSupply(620, 470, 'food'), makeSupply(670, 270, 'fuel')
         ];
+        compass = { x: 745, y: 540, r: 11, collected: false };
+        campfires = [{ x: 260, y: 300, r: 16 }];
         obstacles = [
-          { x: 180, y: 340, w: 60, h: 44, type: 'iceRock' },
-          { x: 350, y: 270, w: 64, h: 46, type: 'iceRock' },
-          { x: 520, y: 210, w: 60, h: 44, type: 'iceRock' },
-          { x: 480, y: 410, w: 62, h: 46, type: 'iceRock' }
+          { x: 180, y: 340, w: 60, h: 44, type: 'iceRock' }, { x: 350, y: 270, w: 64, h: 46, type: 'iceRock' },
+          { x: 520, y: 210, w: 60, h: 44, type: 'iceRock' }, { x: 480, y: 410, w: 62, h: 46, type: 'iceRock' }
         ];
-        waterHoles = [
-          { x: 230, y: 215, r: 28 },
-          { x: 330, y: 390, r: 30 },
-          { x: 540, y: 335, r: 30 },
-          { x: 660, y: 375, r: 26 }
-        ];
+        waterHoles = [{ x: 230, y: 215, r: 28 }, { x: 330, y: 390, r: 30 }, { x: 540, y: 335, r: 30 }, { x: 660, y: 375, r: 26 }];
       } else if (level === 4) {
-        totalSupplies = 5;
-        maxCarry = 5;
+        totalSupplies = 5; maxCarry = 5;
         supplies = [
           makeSupply(120, 165, 'food'), makeSupply(360, 495, 'fuel'), makeSupply(415, 160, 'medkit'),
           makeSupply(590, 355, 'food'), makeSupply(725, 490, 'fuel')
         ];
+        compass = { x: 80, y: 260, r: 11, collected: false };
+        campfires = [{ x: 365, y: 345, r: 16 }];
         obstacles = [
-          { x: 165, y: 320, w: 60, h: 46, type: 'iceRock' },
-          { x: 285, y: 195, w: 64, h: 46, type: 'snowPile' },
-          { x: 455, y: 300, w: 64, h: 48, type: 'iceRock' },
-          { x: 565, y: 175, w: 58, h: 44, type: 'snowPile' },
+          { x: 165, y: 320, w: 60, h: 46, type: 'iceRock' }, { x: 285, y: 195, w: 64, h: 46, type: 'snowPile' },
+          { x: 455, y: 300, w: 64, h: 48, type: 'iceRock' }, { x: 565, y: 175, w: 58, h: 44, type: 'snowPile' },
           { x: 520, y: 455, w: 62, h: 46, type: 'iceRock' }
         ];
         wolves = [
@@ -420,12 +493,13 @@
           { x: 550, y: 415, r: 15, speed: 110, ax: 390, ay: 415, bx: 700, by: 415, dir: 1 }
         ];
       } else if (level === 5) {
-        totalSupplies = 6;
-        maxCarry = 3;
+        totalSupplies = 6; maxCarry = 3;
         supplies = [
           makeSupply(115, 155, 'food'), makeSupply(425, 530, 'fuel'), makeSupply(735, 350, 'medkit'),
           makeSupply(75, 360, 'food'), makeSupply(310, 295, 'fuel'), makeSupply(565, 540, 'medkit')
         ];
+        compass = { x: 745, y: 545, r: 11, collected: false };
+        campfires = [{ x: 380, y: 145, r: 16 }];
         obstacles = [
           { x: 135, y: 430, w: 64, h: 48, type: 'iceRock' }, { x: 135, y: 270, w: 60, h: 46, type: 'snowPile' },
           { x: 240, y: 140, w: 58, h: 46, type: 'iceRock' }, { x: 255, y: 350, w: 66, h: 48, type: 'snowPile' },
@@ -442,14 +516,14 @@
         wolves = [{ x: 350, y: 390, r: 15, speed: 105, ax: 190, ay: 390, bx: 520, by: 390, dir: 1 }];
       }
 
+      if (windGain && audioCtx && !isMuted) windGain.gain.setValueAtTime(blizzardActive ? 0.055 : 0.02, audioCtx.currentTime);
       showUI('playing');
     }
 
     function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
       const closestX = Math.max(rx, Math.min(cx, rx + rw));
       const closestY = Math.max(ry, Math.min(cy, ry + rh));
-      const dx = cx - closestX;
-      const dy = cy - closestY;
+      const dx = cx - closestX, dy = cy - closestY;
       return dx * dx + dy * dy < cr * cr;
     }
 
@@ -463,11 +537,11 @@
       if (!winBonusApplied) {
         score += Math.ceil(timeLeft) * 5 + Math.ceil(player.warmth) * 2;
         totalScore += score;
+        earnedStars = timeLeft > levelDuration * 0.45 && player.warmth > 50 ? 3 : timeLeft > levelDuration * 0.2 ? 2 : 1;
+        if (earnedStars > levelStars[level - 1]) levelStars[level - 1] = earnedStars;
         winBonusApplied = true;
       }
-      if (level >= unlockedLevel && level < 5) {
-        unlockedLevel = level + 1;
-      }
+      if (level >= unlockedLevel && level < 5) unlockedLevel = level + 1;
       playSound('win');
       showUI('win');
     }
@@ -483,8 +557,14 @@
         if (flake.x < 0) flake.x = WIDTH;
       }
 
+      if (gameState === 'menu') {
+        menuWalkerX = (menuWalkerX + 55 * dt);
+        if (menuWalkerX > WIDTH + 30) menuWalkerX = -30;
+        return;
+      }
       if (gameState !== 'playing') return;
 
+      if (storyTimer > 0) storyTimer = Math.max(0, storyTimer - dt);
       timeLeft -= dt;
       if (timeLeft <= 0) { timeLeft = 0; triggerLose('Time ran out before reaching the shelter.'); return; }
 
@@ -494,6 +574,13 @@
 
       if (wolfInvulnTimer > 0) wolfInvulnTimer = Math.max(0, wolfInvulnTimer - dt);
       if (shelterWarningTimer > 0) shelterWarningTimer = Math.max(0, shelterWarningTimer - dt);
+
+      // Campfires restore warmth
+      for (const cf of campfires) {
+        if (Math.hypot(player.x - cf.x, player.y - cf.y) < player.radius + cf.r + 18) {
+          player.warmth = Math.min(player.maxWarmth, player.warmth + 12 * dt);
+        }
+      }
 
       let moveX = 0, moveY = 0;
       if (keys['KeyW'] || keys['ArrowUp']) moveY -= 1;
@@ -508,7 +595,6 @@
       for (const ice of icePatches) {
         if (((player.x - ice.x) / ice.rx) ** 2 + ((player.y - ice.y) / ice.ry) ** 2 <= 1) { onIce = true; break; }
       }
-
       let onCrackedIce = false;
       for (const cIce of crackedIcePatches) {
         if (((player.x - cIce.x) / cIce.rx) ** 2 + ((player.y - cIce.y) / cIce.ry) ** 2 <= 1) { onCrackedIce = true; break; }
@@ -528,6 +614,33 @@
       player.x = Math.max(player.radius + 6, Math.min(WIDTH - player.radius - 6, player.x));
       player.y = Math.max(95 + player.radius, Math.min(HEIGHT - player.radius - 6, player.y));
 
+      // Walking animation, footprints & footsteps
+      const spd = Math.hypot(player.vx, player.vy);
+      if (spd > 15) {
+        player.walkPhase += dt * 10;
+        player.stepDist += spd * dt;
+        if (player.stepDist > 26) {
+          player.stepDist = 0;
+          footprints.push({ x: player.x, y: player.y + 12, life: 2.5 });
+          playSound('step');
+        }
+      }
+      player.breathTimer -= dt;
+      if (player.breathTimer <= 0) {
+        player.breathTimer = 1.1;
+        breathPuffs.push({ x: player.x + player.facing * 8, y: player.y - 4, vx: player.facing * 14, vy: -10, life: 0.7 });
+      }
+      for (let i = footprints.length - 1; i >= 0; i--) { footprints[i].life -= dt; if (footprints[i].life <= 0) footprints.splice(i, 1); }
+      for (let i = breathPuffs.length - 1; i >= 0; i--) {
+        breathPuffs[i].x += breathPuffs[i].vx * dt; breathPuffs[i].y += breathPuffs[i].vy * dt;
+        breathPuffs[i].life -= dt; if (breathPuffs[i].life <= 0) breathPuffs.splice(i, 1);
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        particles[i].x += particles[i].vx * dt; particles[i].y += particles[i].vy * dt;
+        particles[i].life -= dt; if (particles[i].life <= 0) particles.splice(i, 1);
+      }
+
+      // Obstacles
       const solidBoxes = iceWall && iceWall.active ? [...obstacles, iceWall] : obstacles;
       for (const obs of solidBoxes) {
         const cx = Math.max(obs.x, Math.min(player.x, obs.x + obs.w));
@@ -538,8 +651,7 @@
           const dist = Math.sqrt(distSq);
           if (dist > 0.0001) {
             const overlap = player.radius - dist;
-            player.x += (dx / dist) * overlap;
-            player.y += (dy / dist) * overlap;
+            player.x += (dx / dist) * overlap; player.y += (dy / dist) * overlap;
           } else {
             const lp = player.x - obs.x, rp = obs.x + obs.w - player.x, tp = player.y - obs.y, bp = obs.y + obs.h - player.y;
             const m = Math.min(lp, rp, tp, bp);
@@ -551,7 +663,7 @@
         }
       }
 
-      // Water holes (Level 3)
+      // Water holes
       for (const hole of waterHoles) {
         if (Math.hypot(player.x - hole.x, player.y - hole.y) < player.radius + hole.r - 4) {
           player.warmth = Math.max(0, player.warmth - 20);
@@ -561,15 +673,12 @@
         }
       }
 
-      // Wolves (Level 4 & 5)
+      // Wolves
       for (const w of wolves) {
-        const tx = w.dir === 1 ? w.bx : w.ax;
-        const ty = w.dir === 1 ? w.by : w.ay;
-        const dx = tx - w.x, dy = ty - w.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 4) { w.dir *= -1; }
+        const tx = w.dir === 1 ? w.bx : w.ax, ty = w.dir === 1 ? w.by : w.ay;
+        const dx = tx - w.x, dy = ty - w.y, dist = Math.hypot(dx, dy);
+        if (dist < 4) w.dir *= -1;
         else { w.x += (dx / dist) * w.speed * dt; w.y += (dy / dist) * w.speed * dt; }
-
         if (wolfInvulnTimer <= 0 && Math.hypot(player.x - w.x, player.y - w.y) < player.radius + w.r) {
           player.warmth = Math.max(0, player.warmth - 20);
           wolfInvulnTimer = 2.0;
@@ -580,14 +689,21 @@
 
       // Switches
       if (floorSwitch && !floorSwitch.activated && Math.hypot(player.x - floorSwitch.x, player.y - floorSwitch.y) < player.radius + floorSwitch.r) {
-        floorSwitch.activated = true;
-        if (iceWall) iceWall.active = false;
-        playSound('switch');
+        floorSwitch.activated = true; if (iceWall) iceWall.active = false;
+        spawnParticles(floorSwitch.x, floorSwitch.y, '#3dd6a3', 14); playSound('switch');
       }
       if (blizzardSwitch && !blizzardSwitch.activated && Math.hypot(player.x - blizzardSwitch.x, player.y - blizzardSwitch.y) < player.radius + blizzardSwitch.r) {
-        blizzardSwitch.activated = true;
-        blizzardActive = false;
-        playSound('switch');
+        blizzardSwitch.activated = true; blizzardActive = false;
+        if (windGain && audioCtx && !isMuted) windGain.gain.setValueAtTime(0.02, audioCtx.currentTime);
+        spawnParticles(blizzardSwitch.x, blizzardSwitch.y, '#3dd6a3', 14); playSound('switch');
+      }
+
+      // Hidden Golden Compass
+      if (compass && !compass.collected && Math.hypot(player.x - compass.x, player.y - compass.y) < player.radius + compass.r) {
+        compass.collected = true;
+        score += 500;
+        spawnParticles(compass.x, compass.y, '#ffd166', 18);
+        playSound('compass');
       }
 
       // Supplies
@@ -596,10 +712,8 @@
         if (item.collected) continue;
         if (Math.hypot(player.x - item.x, player.y - item.y) < player.radius + item.r) {
           if (usesCarryLimit && carriedCount >= maxCarry) continue;
-          item.collected = true;
-          collectedCount++;
-          carriedCount++;
-          score += 100;
+          item.collected = true; collectedCount++; carriedCount++; score += 100;
+          spawnParticles(item.x, item.y, item.type === 'food' ? '#f59e0b' : item.type === 'fuel' ? '#ef4444' : '#10b981', 12);
           playSound('supply');
           if (!usesCarryLimit) player.warmth = Math.min(player.maxWarmth, player.warmth + 15);
         }
@@ -612,8 +726,7 @@
           else shelterWarningTimer = 1.8;
         } else {
           if (carriedCount > 0) {
-            deliveredCount += carriedCount;
-            carriedCount = 0;
+            deliveredCount += carriedCount; carriedCount = 0;
             player.warmth = Math.min(player.maxWarmth, player.warmth + 25);
             playSound('supply');
           }
@@ -623,6 +736,44 @@
       }
     }
 
+    function drawExplorer(x, y, facing, walkPhase, shivering) {
+      const sx = shivering ? x + (Math.random() - 0.5) * 2.5 : x;
+      const sy = y;
+      const swing = Math.sin(walkPhase) * 4;
+
+      // Shadow
+      ctx.fillStyle = 'rgba(20, 45, 70, 0.25)';
+      ctx.beginPath(); ctx.ellipse(sx, sy + 14, 12, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Backpack
+      ctx.fillStyle = '#5c4033'; ctx.fillRect(sx - facing * 12 - 3, sy - 6, 7, 13);
+
+      // Legs & Boots
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(sx - 6, sy + 6 + swing * 0.4, 4, 8);
+      ctx.fillRect(sx + 2, sy + 6 - swing * 0.4, 4, 8);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(sx - 7, sy + 12 + swing * 0.4, 5, 4);
+      ctx.fillRect(sx + 2, sy + 12 - swing * 0.4, 5, 4);
+
+      // Jacket & Arms
+      ctx.fillStyle = '#e04f3e';
+      ctx.beginPath(); ctx.arc(sx, sy, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1b2836'; ctx.lineWidth = 1.5; ctx.stroke();
+
+      // Fur hood & Face
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.arc(sx + facing * 2, sy - 5, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff6e8'; ctx.lineWidth = 2.5; ctx.stroke();
+
+      // Eyes
+      ctx.fillStyle = '#1b2836';
+      ctx.beginPath();
+      ctx.arc(sx + facing * 4 - 2, sy - 6, 1.5, 0, Math.PI * 2);
+      ctx.arc(sx + facing * 4 + 2, sy - 6, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     function drawBackground() {
       const sky = ctx.createLinearGradient(0, 0, 0, 130);
       sky.addColorStop(0, '#091b2c'); sky.addColorStop(1, '#1e4263');
@@ -630,7 +781,7 @@
 
       const aurora = ctx.createLinearGradient(120, 10, 650, 90);
       aurora.addColorStop(0, 'rgba(62, 224, 180, 0)');
-      aurora.addColorStop(0.5, 'rgba(62, 224, 180, 0.14)');
+      aurora.addColorStop(0.5, 'rgba(62, 224, 180, 0.16)');
       aurora.addColorStop(1, 'rgba(100, 180, 255, 0)');
       ctx.fillStyle = aurora; ctx.fillRect(0, 0, WIDTH, 110);
 
@@ -663,7 +814,7 @@
       ctx.fillStyle = '#e6f4ff'; ctx.fillText(`${Math.ceil(player.warmth)}`, 240, 29);
 
       ctx.fillStyle = '#ffd166';
-      if (level === 2 || level === 5) ctx.fillText(`Carry: ${carriedCount}/${maxCarry}  Deliv: ${deliveredCount}/${totalSupplies}`, 295, 29);
+      if (level === 2 || level === 5) ctx.fillText(`Carry: ${carriedCount}/${maxCarry}  Deliv: ${deliveredCount}/${totalSupplies}`, 290, 29);
       else ctx.fillText(`Supplies: ${collectedCount}/${totalSupplies}`, 310, 29);
 
       ctx.fillStyle = '#e6f4ff'; ctx.fillText(`Score: ${score}`, 535, 29);
@@ -685,28 +836,37 @@
 
       if (gameState === 'menu' || gameState === 'selectLevel' || gameState === 'howToPlay') {
         for (const f of snowflakes) { ctx.fillStyle = `rgba(255,255,255,${f.opacity})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); }
-        ctx.fillStyle = 'rgba(7, 19, 31, 0.55)'; ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        if (gameState === 'menu') {
+          drawExplorer(menuWalkerX, 520, 1, performance.now() * 0.008, false);
+        }
+        ctx.fillStyle = 'rgba(7, 19, 31, 0.5)'; ctx.fillRect(0, 0, WIDTH, HEIGHT);
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#5cc8ff'; ctx.font = 'bold 44px Segoe UI, sans-serif';
+        ctx.fillStyle = '#5cc8ff'; ctx.font = 'bold 46px Segoe UI, sans-serif';
         ctx.fillText('FROZEN EXPEDITION', WIDTH / 2, 130);
         if (gameState === 'menu') {
           ctx.fillStyle = '#d7ecfa'; ctx.font = '16px Segoe UI, sans-serif';
-          ctx.fillText('Collect supplies and reach shelter before warmth or time runs out.', WIDTH / 2, 175);
+          ctx.fillText('Recover the scattered supplies and reach shelter before warmth or time runs out.', WIDTH / 2, 175);
         } else if (gameState === 'selectLevel') {
           ctx.fillStyle = '#d7ecfa'; ctx.font = 'bold 22px Segoe UI, sans-serif';
-          ctx.fillText('SELECT LEVEL', WIDTH / 2, 195);
+          ctx.fillText('SELECT LEVEL', WIDTH / 2, 185);
         } else {
           ctx.fillStyle = '#d7ecfa'; ctx.font = 'bold 22px Segoe UI, sans-serif';
-          ctx.fillText('HOW TO PLAY', WIDTH / 2, 195);
+          ctx.fillText('HOW TO PLAY', WIDTH / 2, 180);
           ctx.font = '15px Segoe UI, sans-serif';
-          ctx.fillText('• Move with WASD or Arrow Keys. Press R to Restart, M to Mute.', WIDTH / 2, 240);
-          ctx.fillText('• Collect all supplies and reach the shelter before warmth or time hits 0.', WIDTH / 2, 270);
-          ctx.fillText('• Use switches to melt ice walls & stop blizzards. Avoid water holes & wolves!', WIDTH / 2, 300);
+          ctx.fillText('• Move: WASD / Arrow Keys (or on-screen arrows). P: Pause, R: Restart, M: Mute.', WIDTH / 2, 225);
+          ctx.fillText('• Collect all supplies and reach the shelter before warmth or time hits 0.', WIDTH / 2, 255);
+          ctx.fillText('• Warm up at campfires, find the hidden golden compass (+500), and avoid wolves & water!', WIDTH / 2, 285);
         }
         return;
       }
 
-      // Ice patches & water holes
+      // Footprints
+      for (const fp of footprints) {
+        ctx.fillStyle = `rgba(120, 160, 190, ${fp.life * 0.22})`;
+        ctx.beginPath(); ctx.ellipse(fp.x, fp.y, 3, 2, 0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Ice patches, cracked ice, water holes
       for (const ice of icePatches) {
         ctx.fillStyle = 'rgba(135, 206, 250, 0.48)'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.ellipse(ice.x, ice.y, ice.rx, ice.ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -720,6 +880,15 @@
       for (const h of waterHoles) {
         ctx.fillStyle = '#0c4a6e'; ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
+      // Campfires
+      for (const cf of campfires) {
+        ctx.fillStyle = 'rgba(255, 160, 60, 0.22)';
+        ctx.beginPath(); ctx.arc(cf.x, cf.y, cf.r + 18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#78350f'; ctx.fillRect(cf.x - 10, cf.y + 4, 20, 6);
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath(); ctx.moveTo(cf.x - 8, cf.y + 4); ctx.lineTo(cf.x, cf.y - 14 - Math.sin(performance.now() * 0.01) * 3); ctx.lineTo(cf.x + 8, cf.y + 4); ctx.closePath(); ctx.fill();
       }
 
       // Switches
@@ -758,7 +927,7 @@
         ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2; ctx.strokeRect(iceWall.x, iceWall.y, iceWall.w, iceWall.h);
       }
 
-      // Supplies
+      // Supplies & Hidden Compass
       const t = performance.now() * 0.004;
       for (const item of supplies) {
         if (item.collected) continue;
@@ -775,6 +944,10 @@
           ctx.fillStyle = '#10b981'; ctx.fillRect(item.x - 2, iy - 7, 4, 14); ctx.fillRect(item.x - 7, iy - 2, 14, 4);
         }
       }
+      if (compass && !compass.collected) {
+        ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(compass.x, compass.y, compass.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2; ctx.stroke();
+      }
 
       // Wolves
       for (const w of wolves) {
@@ -782,14 +955,18 @@
         ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(w.x - 4, w.y - 3, 2.5, 0, Math.PI * 2); ctx.arc(w.x + 4, w.y - 3, 2.5, 0, Math.PI * 2); ctx.fill();
       }
 
-      // Player
+      // Player & Breath
       if (wolfInvulnTimer <= 0 || Math.floor(wolfInvulnTimer * 10) % 2 === 0) {
-        ctx.fillStyle = '#e04f3e'; ctx.beginPath(); ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#1b2836'; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = '#1b2836'; ctx.beginPath();
-        ctx.arc(player.x + player.facing * 4 - 3, player.y - 3, 2, 0, Math.PI * 2);
-        ctx.arc(player.x + player.facing * 4 + 3, player.y - 3, 2, 0, Math.PI * 2);
-        ctx.fill();
+        drawExplorer(player.x, player.y, player.facing, player.walkPhase, player.warmth < 35);
+      }
+      for (const bp of breathPuffs) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${bp.life * 0.6})`;
+        ctx.beginPath(); ctx.arc(bp.x, bp.y, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const p of particles) {
+        ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
       }
 
       for (const f of snowflakes) { ctx.fillStyle = `rgba(255,255,255,${f.opacity})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); }
@@ -800,9 +977,19 @@
         ctx.fillStyle = fog; ctx.fillRect(0, 48, WIDTH, HEIGHT - 48);
       }
 
+      // Screen frost when cold
+      if (player.warmth < 35 && gameState === 'playing') {
+        ctx.strokeStyle = `rgba(186, 230, 253, ${(35 - player.warmth) / 35 * 0.6})`;
+        ctx.lineWidth = 18; ctx.strokeRect(0, 48, WIDTH, HEIGHT - 48);
+      }
+
       drawHUD();
 
-      if (gameState === 'playing' && level === 1) {
+      if (gameState === 'playing' && storyTimer > 0) {
+        ctx.fillStyle = 'rgba(9, 25, 42, 0.85)'; ctx.fillRect(WIDTH / 2 - 260, 54, 520, 28);
+        ctx.fillStyle = '#ffd166'; ctx.font = 'bold 13px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(levelStory, WIDTH / 2, 72);
+      } else if (gameState === 'playing' && level === 1) {
         const msg = !hasMoved ? 'Use WASD or Arrow Keys to move.' : collectedCount < totalSupplies ? 'Collect the 3 supplies: Food, Fuel, and Medkit.' : 'All supplies collected! Go to the shelter.';
         ctx.fillStyle = 'rgba(9, 25, 42, 0.78)'; ctx.fillRect(WIDTH / 2 - 210, 56, 420, 26);
         ctx.fillStyle = '#e6f4ff'; ctx.font = 'bold 13px Segoe UI, sans-serif'; ctx.textAlign = 'center';
@@ -810,26 +997,36 @@
       }
 
       if (gameState === 'playing' && shelterWarningTimer > 0) {
-        ctx.fillStyle = 'rgba(9, 25, 42, 0.85)'; ctx.fillRect(WIDTH / 2 - 125, 86, 250, 32);
+        ctx.fillStyle = 'rgba(9, 25, 42, 0.85)'; ctx.fillRect(WIDTH / 2 - 125, 88, 250, 30);
         ctx.fillStyle = '#ffcf5c'; ctx.font = 'bold 15px Segoe UI, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('collect all supplies', WIDTH / 2, 107);
+        ctx.fillText('collect all supplies', WIDTH / 2, 108);
+      }
+
+      if (gameState === 'paused') {
+        ctx.fillStyle = 'rgba(7, 19, 31, 0.75)'; ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#5cc8ff'; ctx.font = 'bold 34px Segoe UI, sans-serif';
+        ctx.fillText('PAUSED', WIDTH / 2, 230);
       }
 
       if (gameState === 'win' || gameState === 'lose') {
-        ctx.fillStyle = 'rgba(7, 19, 31, 0.75)'; ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        ctx.fillStyle = 'rgba(7, 19, 31, 0.78)'; ctx.fillRect(0, 0, WIDTH, HEIGHT);
         ctx.fillStyle = '#0e2438'; ctx.strokeStyle = gameState === 'win' ? '#3dd6a3' : '#ff5e4d'; ctx.lineWidth = 3;
-        ctx.fillRect(150, 175, 500, 250); ctx.strokeRect(150, 175, 500, 250);
+        ctx.fillRect(140, 165, 520, 270); ctx.strokeRect(140, 165, 520, 270);
         ctx.textAlign = 'center';
         ctx.fillStyle = gameState === 'win' ? '#3dd6a3' : '#ff5e4d'; ctx.font = 'bold 32px Segoe UI, sans-serif';
         const title = gameState === 'win' ? (level === 5 ? 'EXPEDITION COMPLETE!' : `LEVEL ${level} COMPLETE!`) : 'FROZEN IN THE TUNDRA';
-        ctx.fillText(title, WIDTH / 2, 230);
+        ctx.fillText(title, WIDTH / 2, 215);
         ctx.fillStyle = '#d7ecfa'; ctx.font = '16px Segoe UI, sans-serif';
         const reason = gameState === 'win' ? (level === 5 ? 'You conquered all 5 levels!' : 'You collected the supplies and reached shelter!') : loseReason;
-        ctx.fillText(reason, WIDTH / 2, 275);
+        ctx.fillText(reason, WIDTH / 2, 255);
+        if (gameState === 'win') {
+          ctx.fillStyle = '#ffd166'; ctx.font = '24px Segoe UI, sans-serif';
+          ctx.fillText('★'.repeat(earnedStars) + '☆'.repeat(3 - earnedStars), WIDTH / 2, 290);
+        }
         const timeTaken = Math.round(levelDuration - timeLeft);
         ctx.fillStyle = '#ffd166'; ctx.font = 'bold 16px Segoe UI, sans-serif';
         const scoreText = (gameState === 'win' && level === 5) ? `Total Score: ${totalScore}  |  Time: ${timeTaken}s` : `Score: ${score}  |  Time: ${timeTaken}s`;
-        ctx.fillText(scoreText, WIDTH / 2, 315);
+        ctx.fillText(scoreText, WIDTH / 2, 325);
       }
     }
 
