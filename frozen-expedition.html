@@ -201,9 +201,12 @@
     let score = 0;
     let timeLeft = 120;
     let collectedCount = 0;
+    let carriedCount = 0;
+    let deliveredCount = 0;
+    let totalSupplies = 3;
+    let maxCarry = 3;
     let shelterWarningTimer = 0;
     let hasMoved = false;
-    const TOTAL_SUPPLIES = 3;
 
     function initLevel(targetLevel = 1) {
       level = targetLevel;
@@ -212,6 +215,10 @@
       }
       timeLeft = 120;
       collectedCount = 0;
+      carriedCount = 0;
+      deliveredCount = 0;
+      totalSupplies = level === 1 ? 3 : 6;
+      maxCarry = 3;
       shelterWarningTimer = 0;
       hasMoved = level > 1;
 
@@ -274,11 +281,14 @@
           { x: 615, y: 430, rx: 48, ry: 28 }
         ];
       } else {
-        // Level 2: harder map with more obstacles and longer winding paths
+        // Level 2: harder map with 6 supplies, more obstacles, and longer winding paths
         const supplyPositions = [
           { x: 120, y: 155, type: 'food', label: 'Food' },
           { x: 430, y: 525, type: 'fuel', label: 'Fuel' },
-          { x: 730, y: 355, type: 'medkit', label: 'Medkit' }
+          { x: 730, y: 355, type: 'medkit', label: 'Medkit' },
+          { x: 75, y: 365, type: 'food', label: 'Food' },
+          { x: 315, y: 300, type: 'fuel', label: 'Fuel' },
+          { x: 560, y: 545, type: 'medkit', label: 'Medkit' }
         ];
         supplies = supplyPositions.map((pos) => ({
           x: pos.x,
@@ -476,10 +486,14 @@
         if (item.collected) continue;
         const dist = Math.hypot(player.x - item.x, player.y - item.y);
         if (dist < player.radius + item.r) {
+          if (level === 2 && carriedCount >= maxCarry) continue;
           item.collected = true;
           collectedCount++;
+          carriedCount++;
           score += 100;
-          player.warmth = Math.min(player.maxWarmth, player.warmth + 18);
+          if (level === 1) {
+            player.warmth = Math.min(player.maxWarmth, player.warmth + 18);
+          }
         }
       }
 
@@ -489,11 +503,25 @@
 
       // Check shelter collision
       if (circleRectCollide(player.x, player.y, player.radius, shelter.x, shelter.y, shelter.w, shelter.h)) {
-        if (collectedCount === TOTAL_SUPPLIES) {
-          score += Math.ceil(timeLeft) * 5;
-          gameState = 'win';
+        if (level === 1) {
+          if (collectedCount === totalSupplies) {
+            score += Math.ceil(timeLeft) * 5;
+            gameState = 'win';
+          } else {
+            shelterWarningTimer = 1.8;
+          }
         } else {
-          shelterWarningTimer = 1.8;
+          if (carriedCount > 0) {
+            deliveredCount += carriedCount;
+            carriedCount = 0;
+            player.warmth = Math.min(player.maxWarmth, player.warmth + 25);
+          }
+          if (deliveredCount === totalSupplies) {
+            score += Math.ceil(timeLeft) * 5;
+            gameState = 'win';
+          } else if (carriedCount === 0) {
+            shelterWarningTimer = 1.8;
+          }
         }
       }
     }
@@ -637,7 +665,7 @@
     }
 
     function drawShelter() {
-      const unlocked = collectedCount === TOTAL_SUPPLIES;
+      const unlocked = level === 1 ? collectedCount === totalSupplies : (carriedCount > 0 || deliveredCount === totalSupplies);
       const { x, y, w, h } = shelter;
 
       // Warm glow when unlocked
@@ -876,13 +904,17 @@
       ctx.fillStyle = '#e6f4ff';
       ctx.fillText(`${Math.ceil(player.warmth)}`, 290, 29);
 
-      // Supplies collected
+      // Supplies collected / carried & delivered
       ctx.fillStyle = '#ffd166';
-      ctx.fillText(`Supplies: ${collectedCount} / ${TOTAL_SUPPLIES}`, 355, 29);
+      if (level === 1) {
+        ctx.fillText(`Supplies: ${collectedCount} / ${totalSupplies}`, 355, 29);
+      } else {
+        ctx.fillText(`Carried: ${carriedCount}/${maxCarry}  Delivered: ${deliveredCount}/${totalSupplies}`, 328, 29);
+      }
 
       // Score
       ctx.fillStyle = '#e6f4ff';
-      ctx.fillText(`Score: ${score}`, 510, 29);
+      ctx.fillText(`Score: ${score}`, 560, 29);
 
       // 120s Countdown Timer
       ctx.textAlign = 'right';
@@ -956,7 +988,7 @@
         let guideText = '';
         if (!hasMoved) {
           guideText = 'Use WASD or Arrow Keys to move.';
-        } else if (collectedCount < TOTAL_SUPPLIES) {
+        } else if (collectedCount < totalSupplies) {
           guideText = 'Collect the 3 supplies: Food, Fuel, and Medkit.';
         } else {
           guideText = 'All supplies collected! Go to the shelter.';
