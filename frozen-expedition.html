@@ -138,7 +138,7 @@
     let shelter;
     let elapsedTime = 0;
     let collectedCount = 0;
-    const TOTAL_SUPPLIES = 5;
+    const TOTAL_SUPPLIES = 3;
 
     function initLevel() {
       elapsedTime = 0;
@@ -163,18 +163,17 @@
         h: 52
       };
 
-      // Supply crates scattered across the arctic tundra
+      // Three supplies in Level 1: food, fuel, and medkit (placed in open space, never inside obstacles)
       const supplyPositions = [
-        { x: 145, y: 210, label: 'Food' },
-        { x: 320, y: 470, label: 'Fuel' },
-        { x: 430, y: 175, label: 'Medkit' },
-        { x: 560, y: 380, label: 'Rations' },
-        { x: 695, y: 500, label: 'Batteries' }
+        { x: 145, y: 210, type: 'food', label: 'Food' },
+        { x: 420, y: 390, type: 'fuel', label: 'Fuel' },
+        { x: 565, y: 155, type: 'medkit', label: 'Medkit' }
       ];
       supplies = supplyPositions.map((pos) => ({
         x: pos.x,
         y: pos.y,
-        r: 13,
+        r: 14,
+        type: pos.type,
         label: pos.label,
         collected: false,
         bobOffset: Math.random() * Math.PI * 2
@@ -492,23 +491,52 @@
         const ix = item.x;
         const iy = item.y + bob;
 
-        // Glow
-        ctx.fillStyle = 'rgba(255, 196, 61, 0.28)';
-        ctx.beginPath();
-        ctx.arc(ix, iy, item.r + 7, 0, Math.PI * 2);
-        ctx.fill();
+        if (item.type === 'food') {
+          // Food: warm golden-orange circle
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.28)';
+          ctx.beginPath();
+          ctx.arc(ix, iy, item.r + 6, 0, Math.PI * 2);
+          ctx.fill();
 
-        // Crate
-        ctx.fillStyle = '#d97724';
-        ctx.fillRect(ix - 11, iy - 11, 22, 22);
-        ctx.strokeStyle = '#ffcf70';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(ix - 11, iy - 11, 22, 22);
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.arc(ix, iy, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else if (item.type === 'fuel') {
+          // Fuel: crimson-red canister (tall rectangle with spout)
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+          ctx.beginPath();
+          ctx.arc(ix, iy, item.r + 6, 0, Math.PI * 2);
+          ctx.fill();
 
-        // Cross mark
-        ctx.fillStyle = '#fff5e0';
-        ctx.fillRect(ix - 2, iy - 7, 4, 14);
-        ctx.fillRect(ix - 7, iy - 2, 14, 4);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(ix - 9, iy - 12, 18, 24);
+          ctx.strokeStyle = '#fecaca';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ix - 9, iy - 12, 18, 24);
+
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(ix - 4, iy - 16, 8, 4);
+        } else {
+          // Medkit: white diamond/square with emerald-green cross
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
+          ctx.beginPath();
+          ctx.arc(ix, iy, item.r + 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(ix - 11, iy - 11, 22, 22);
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ix - 11, iy - 11, 22, 22);
+
+          ctx.fillStyle = '#10b981';
+          ctx.fillRect(ix - 2, iy - 7, 4, 14);
+          ctx.fillRect(ix - 7, iy - 2, 14, 4);
+        }
       }
     }
 
@@ -643,8 +671,8 @@
 
         ctx.fillStyle = '#d7ecfa';
         ctx.font = '16px Segoe UI, sans-serif';
-        ctx.fillText('Goal: Collect all 5 supply crates and reach the shelter', WIDTH / 2, 255);
-        ctx.fillText('before your warmth runs out.', WIDTH / 2, 278);
+        ctx.fillText('Goal: Collect Food, Fuel, and Medkit, then reach', WIDTH / 2, 255);
+        ctx.fillText('the shelter before your warmth runs out.', WIDTH / 2, 278);
 
         ctx.fillStyle = '#9fd3f2';
         ctx.font = '15px Segoe UI, sans-serif';
