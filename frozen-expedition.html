@@ -192,6 +192,8 @@
     let supplies = [];
     let obstacles = [];
     let icePatches = [];
+    let iceWall = null;
+    let floorSwitch = null;
     let shelter;
     let level = 1;
     let score = 0;
@@ -231,6 +233,8 @@
       };
 
       if (level === 1) {
+        iceWall = null;
+        floorSwitch = null;
         // Three supplies in Level 1: food, fuel, and medkit (placed in open space, never inside obstacles)
         const supplyPositions = [
           { x: 145, y: 210, type: 'food', label: 'Food' },
@@ -303,6 +307,12 @@
           { x: 585, y: 315, rx: 52, ry: 30 },
           { x: 685, y: 500, rx: 50, ry: 28 }
         ];
+
+        // Ice wall blocking the Medkit on the right side
+        iceWall = { x: 685, y: 275, w: 22, h: 125, active: true };
+
+        // Floor switch in the upper-left area to melt the ice wall
+        floorSwitch = { x: 200, y: 200, r: 18, activated: false };
       }
     }
 
@@ -402,8 +412,9 @@
       player.x = Math.max(player.radius + 6, Math.min(WIDTH - player.radius - 6, player.x));
       player.y = Math.max(95 + player.radius, Math.min(HEIGHT - player.radius - 6, player.y));
 
-      // Collide with obstacles (circle vs AABB for smooth edge sliding)
-      for (const obs of obstacles) {
+      // Collide with obstacles + active ice wall (circle vs AABB for smooth edge sliding)
+      const solidBoxes = iceWall && iceWall.active ? [...obstacles, iceWall] : obstacles;
+      for (const obs of solidBoxes) {
         const closestX = Math.max(obs.x, Math.min(player.x, obs.x + obs.w));
         const closestY = Math.max(obs.y, Math.min(player.y, obs.y + obs.h));
         const dx = player.x - closestX;
@@ -428,6 +439,15 @@
             else if (minPen === topPen) player.y = obs.y - player.radius;
             else player.y = obs.y + obs.h + player.radius;
           }
+        }
+      }
+
+      // Check floor switch in Level 2
+      if (floorSwitch && !floorSwitch.activated) {
+        const dist = Math.hypot(player.x - floorSwitch.x, player.y - floorSwitch.y);
+        if (dist < player.radius + floorSwitch.r) {
+          floorSwitch.activated = true;
+          if (iceWall) iceWall.active = false;
         }
       }
 
@@ -523,6 +543,52 @@
         ctx.fill();
         ctx.stroke();
         ctx.restore();
+      }
+    }
+
+    function drawFloorSwitch() {
+      if (!floorSwitch) return;
+      const { x, y, r, activated } = floorSwitch;
+
+      ctx.fillStyle = activated ? 'rgba(61, 214, 163, 0.25)' : 'rgba(224, 90, 71, 0.25)';
+      ctx.beginPath();
+      ctx.arc(x, y, r + 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = activated ? '#3dd6a3' : '#e05a47';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#07131f';
+      ctx.font = 'bold 10px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(activated ? 'ON' : 'SWITCH', x, y + 3);
+    }
+
+    function drawIceWall() {
+      if (!iceWall || !iceWall.active) return;
+      const { x, y, w, h } = iceWall;
+
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.85)';
+      ctx.fillRect(x, y, w, h);
+
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+
+      // Diagonal ice sheen lines
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 2;
+      for (let iy = y + 18; iy < y + h - 10; iy += 26) {
+        ctx.beginPath();
+        ctx.moveTo(x + 4, iy);
+        ctx.lineTo(x + w - 4, iy - 10);
+        ctx.stroke();
       }
     }
 
@@ -808,8 +874,10 @@
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       drawBackground();
       drawIcePatches();
+      drawFloorSwitch();
       drawShelter();
       drawObstacles();
+      drawIceWall();
       drawSupplies();
       drawPlayer();
       drawSnow();
