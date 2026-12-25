@@ -42,11 +42,35 @@
       color: #8ab4d0;
       letter-spacing: 0.3px;
     }
+    #start-btn {
+      position: absolute;
+      left: 50%;
+      top: 365px;
+      transform: translateX(-50%);
+      padding: 12px 32px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #07131f;
+      background: #5cc8ff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(92, 200, 255, 0.4);
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    #start-btn:hover {
+      background: #84d6ff;
+      transform: translateX(-50%) translateY(-1px);
+    }
+    #start-btn.hidden {
+      display: none;
+    }
   </style>
 </head>
 <body>
   <div id="game-container">
     <canvas id="gameCanvas" width="800" height="600"></canvas>
+    <button id="start-btn">Start Level 1</button>
   </div>
   <div class="controls-hint">
     Move: <strong>WASD</strong> or <strong>Arrow Keys</strong> &nbsp;|&nbsp; Restart: <strong>R</strong> or <strong>Space</strong>
@@ -55,13 +79,20 @@
   <script>
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
+    const startBtn = document.getElementById('start-btn');
 
     const WIDTH = 800;
     const HEIGHT = 600;
 
-    // Game states: 'start', 'playing', 'won', 'gameover'
+    // Game states: 'start', 'playing', 'win', 'lose'
     let gameState = 'start';
     let lastTime = 0;
+
+    startBtn.addEventListener('click', () => {
+      if (gameState === 'start') {
+        startGame();
+      }
+    });
 
     // Input tracking
     const keys = {};
@@ -72,7 +103,7 @@
       }
       if (gameState === 'start' && (e.code === 'Space' || e.code === 'Enter')) {
         startGame();
-      } else if ((gameState === 'won' || gameState === 'gameover') && (e.code === 'KeyR' || e.code === 'Space')) {
+      } else if ((gameState === 'win' || gameState === 'lose') && (e.code === 'KeyR' || e.code === 'Space')) {
         startGame();
       }
     });
@@ -171,6 +202,7 @@
     function startGame() {
       initLevel();
       gameState = 'playing';
+      startBtn.classList.add('hidden');
     }
 
     function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
@@ -202,7 +234,7 @@
       player.warmth -= 3.2 * dt;
       if (player.warmth <= 0) {
         player.warmth = 0;
-        gameState = 'gameover';
+        gameState = 'lose';
         return;
       }
 
@@ -275,7 +307,7 @@
         collectedCount === TOTAL_SUPPLIES &&
         circleRectCollide(player.x, player.y, player.radius, shelter.x, shelter.y, shelter.w, shelter.h)
       ) {
-        gameState = 'won';
+        gameState = 'win';
       }
     }
 
@@ -558,20 +590,37 @@
       drawHUD();
 
       if (gameState === 'start') {
-        drawOverlay(
-          'FROZEN EXPEDITION',
-          'Collect all 5 supply crates and reach the shelter before freezing!',
-          'Press SPACE or ENTER to Start',
-          '#5cc8ff'
-        );
-      } else if (gameState === 'won') {
+        startBtn.classList.remove('hidden');
+        ctx.fillStyle = 'rgba(7, 19, 31, 0.72)';
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+        ctx.fillStyle = '#0e2438';
+        ctx.strokeStyle = '#5cc8ff';
+        ctx.lineWidth = 3;
+        ctx.fillRect(150, 155, 500, 290);
+        ctx.strokeRect(150, 155, 500, 290);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#5cc8ff';
+        ctx.font = 'bold 34px Segoe UI, sans-serif';
+        ctx.fillText('FROZEN EXPEDITION', WIDTH / 2, 210);
+
+        ctx.fillStyle = '#d7ecfa';
+        ctx.font = '16px Segoe UI, sans-serif';
+        ctx.fillText('Goal: Collect all 5 supply crates and reach the shelter', WIDTH / 2, 255);
+        ctx.fillText('before your warmth runs out.', WIDTH / 2, 278);
+
+        ctx.fillStyle = '#9fd3f2';
+        ctx.font = '15px Segoe UI, sans-serif';
+        ctx.fillText('Controls: Move with WASD or Arrow Keys', WIDTH / 2, 322);
+      } else if (gameState === 'win') {
         drawOverlay(
           'SHELTER REACHED!',
           `You survived the expedition in ${elapsedTime.toFixed(1)} seconds.`,
           'Press R or SPACE to Play Again',
           '#3dd6a3'
         );
-      } else if (gameState === 'gameover') {
+      } else if (gameState === 'lose') {
         drawOverlay(
           'FROZEN IN THE TUNDRA',
           'Your warmth ran out before reaching the shelter.',
