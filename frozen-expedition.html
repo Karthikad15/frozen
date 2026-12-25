@@ -799,11 +799,19 @@
       // Door
       ctx.fillStyle = unlocked ? '#ffcf5c' : '#25313a';
       ctx.fillRect(x + w / 2 - 8, y + h - 22, 16, 22);
+      ctx.strokeStyle = '#1b2836';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + w / 2 - 8, y + h - 22, 16, 22);
+
+      // Window
+      ctx.fillStyle = unlocked ? '#ffe599' : '#334155';
+      ctx.fillRect(x + 7, y + 24, 10, 10);
+      ctx.strokeRect(x + 7, y + 24, 10, 10);
 
       // Label
       ctx.font = 'bold 12px Segoe UI, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = unlocked ? '#1b6b3a' : '#4a6073';
+      ctx.fillStyle = unlocked ? '#1b6b3a' : '#334155';
       ctx.fillText(unlocked ? 'SHELTER OPEN!' : 'SHELTER (LOCKED)', x + w / 2, y - 14);
     }
 
@@ -942,6 +950,13 @@
       // Fur hood trim
       ctx.strokeStyle = '#fff6e8';
       ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // High-contrast outer outline
+      ctx.strokeStyle = '#1b2836';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, radius + 1.5, 0, Math.PI * 2);
       ctx.stroke();
 
       // Warm scarf
