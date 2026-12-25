@@ -194,6 +194,8 @@
     let icePatches = [];
     let iceWall = null;
     let floorSwitch = null;
+    let blizzardSwitch = null;
+    let blizzardActive = false;
     let shelter;
     let level = 1;
     let score = 0;
@@ -235,6 +237,8 @@
       if (level === 1) {
         iceWall = null;
         floorSwitch = null;
+        blizzardSwitch = null;
+        blizzardActive = false;
         // Three supplies in Level 1: food, fuel, and medkit (placed in open space, never inside obstacles)
         const supplyPositions = [
           { x: 145, y: 210, type: 'food', label: 'Food' },
@@ -313,6 +317,10 @@
 
         // Floor switch in the upper-left area to melt the ice wall
         floorSwitch = { x: 200, y: 200, r: 18, activated: false };
+
+        // Second switch to stop the blizzard
+        blizzardSwitch = { x: 470, y: 405, r: 18, activated: false };
+        blizzardActive = true;
       }
     }
 
@@ -339,10 +347,12 @@
     }
 
     function update(dt) {
-      // Always animate snow
+      // Always animate snow (heavier and faster during blizzard)
+      const snowMult = blizzardActive ? 2.4 : 1;
+      const windX = blizzardActive ? -95 : 0;
       for (const flake of snowflakes) {
-        flake.y += flake.speedY * dt;
-        flake.x += (flake.speedX + Math.sin(flake.y * 0.02) * 12) * dt;
+        flake.y += flake.speedY * snowMult * dt;
+        flake.x += (flake.speedX + windX + Math.sin(flake.y * 0.02) * 12) * dt;
         if (flake.y > HEIGHT) {
           flake.y = -5;
           flake.x = Math.random() * WIDTH;
@@ -361,8 +371,9 @@
         return;
       }
 
-      // Drain warmth by 1 point every second while playing
-      player.warmth -= 1 * dt;
+      // Drain warmth by 1 point/sec (twice as fast during blizzard)
+      const warmthDrain = blizzardActive ? 2 : 1;
+      player.warmth -= warmthDrain * dt;
       if (player.warmth <= 0) {
         player.warmth = 0;
         gameState = 'lose';
@@ -448,6 +459,15 @@
         if (dist < player.radius + floorSwitch.r) {
           floorSwitch.activated = true;
           if (iceWall) iceWall.active = false;
+        }
+      }
+
+      // Check blizzard switch in Level 2
+      if (blizzardSwitch && !blizzardSwitch.activated) {
+        const dist = Math.hypot(player.x - blizzardSwitch.x, player.y - blizzardSwitch.y);
+        if (dist < player.radius + blizzardSwitch.r) {
+          blizzardSwitch.activated = true;
+          blizzardActive = false;
         }
       }
 
@@ -568,6 +588,30 @@
       ctx.font = 'bold 10px Segoe UI, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(activated ? 'ON' : 'SWITCH', x, y + 3);
+    }
+
+    function drawBlizzardSwitch() {
+      if (!blizzardSwitch) return;
+      const { x, y, r, activated } = blizzardSwitch;
+
+      ctx.fillStyle = activated ? 'rgba(61, 214, 163, 0.25)' : 'rgba(129, 140, 248, 0.28)';
+      ctx.beginPath();
+      ctx.arc(x, y, r + 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = activated ? '#3dd6a3' : '#818cf8';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#07131f';
+      ctx.font = 'bold 10px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(activated ? 'CALM' : 'STORM', x, y + 3);
     }
 
     function drawIceWall() {
@@ -844,6 +888,19 @@
       ctx.textAlign = 'right';
       ctx.fillStyle = timeLeft <= 20 ? '#ff5e4d' : '#b6d8f0';
       ctx.fillText(`Time: ${Math.ceil(timeLeft)}s`, WIDTH - 16, 29);
+
+      // Blizzard status in Level 2 (compact badge below HUD)
+      if (level === 2 && gameState === 'playing') {
+        ctx.fillStyle = 'rgba(9, 25, 42, 0.82)';
+        ctx.fillRect(12, 54, 130, 24);
+        ctx.strokeStyle = blizzardActive ? '#93c5fd' : '#3dd6a3';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(12, 54, 130, 24);
+        ctx.textAlign = 'left';
+        ctx.font = 'bold 12px Segoe UI, sans-serif';
+        ctx.fillStyle = blizzardActive ? '#ff8a7a' : '#3dd6a3';
+        ctx.fillText(`Blizzard: ${blizzardActive ? 'ON' : 'OFF'}`, 22, 70);
+      }
     }
 
     function drawOverlay(title, subtitle, actionText, accentColor) {
@@ -875,12 +932,24 @@
       drawBackground();
       drawIcePatches();
       drawFloorSwitch();
+      drawBlizzardSwitch();
       drawShelter();
       drawObstacles();
       drawIceWall();
       drawSupplies();
       drawPlayer();
       drawSnow();
+
+      // Reduced visibility fog during blizzard
+      if (blizzardActive && gameState === 'playing') {
+        const fog = ctx.createRadialGradient(player.x, player.y, 75, player.x, player.y, 260);
+        fog.addColorStop(0, 'rgba(180, 215, 240, 0)');
+        fog.addColorStop(0.65, 'rgba(18, 42, 66, 0.55)');
+        fog.addColorStop(1, 'rgba(9, 25, 42, 0.88)');
+        ctx.fillStyle = fog;
+        ctx.fillRect(0, 48, WIDTH, HEIGHT - 48);
+      }
+
       drawHUD();
 
       if (gameState === 'playing' && level === 1) {
